@@ -8,7 +8,8 @@ const ALL = UNITS.flatMap(u => u.lessons.map(l => ({ ...l, unit: u })));
 
 /* ================= storage ================= */
 const KEY = 'flowAcademy.v1';
-const today = () => new Date().toISOString().slice(0, 10);
+const localDay = d => { const dt = d instanceof Date ? d : new Date(d); return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`; };
+const today = () => localDay(new Date());
 let P = { done: {}, xp: 0, xpDay: {}, streak: 0, lastDay: null, hearts: 5, unlockAll: true, sound: true, name: '', perfect: 0 };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) P = { ...P, ...s }; } catch (e) { }
 if (!P.unlockChosen) P.unlockAll = true;
@@ -51,7 +52,7 @@ const current = () => ALL.find(l => !isDone(l.id)) || null;
 function addXp(n) {
   P.xp += n; P.xpDay[today()] = (P.xpDay[today()] || 0) + n;
   if (P.lastDay !== today()) {
-    const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    const y = localDay(Date.now() - 864e5);
     P.streak = P.lastDay === y ? P.streak + 1 : 1; P.lastDay = today();
   }
   save();
@@ -69,6 +70,13 @@ const ACH = [
 
 /* ================= shell ================= */
 let page = 'learn';
+const SANDBOX_SCENARIOS = [
+  { id: 'welfare-district', domain: 'רווחה וחברה', title: 'הצלבה רב-שלבית', question: 'באיזה מחוז גרים האנשים המוכרים לרווחה עם חסמים תפקודיים?', components: 'מצב אישי - משרד הרווחה (סינון סטטוס) → JOIN עם ערים בישראל לפי עיר מגורים → סינון וקיבוץ לפי מחוז → גרף עמודות.', success: 'אחרי הסינון וה-JOIN אמורות להישאר 4 רשומות; בקיבוץ יופיעו 2 במחוז חיפה, 1 במרכז ו-1 בדרום.' },
+  { id: 'join-key-trap', domain: 'אוכלוסייה ומשרדי ממשלה', title: 'מלכודת מפתח החיבור', question: 'מה ההבדל בתוצאה כשמחברים רווחה ועלייה לפי תעודת זהות לעומת עיר מגורים?', components: 'מצב אישי - משרד הרווחה + נתונים אישיים - משרד העלייה; בנו שני JOIN-ים, אחד לפי תעודת זהות ואחד לפי עיר מגורים.', success: 'JOIN לפי תעודת זהות מחזיר 5 התאמות; לפי עיר מגורים יתקבלו 22 שורות בגלל התאמות רבות באותה עיר. בדקו את התגים ואת הטבלאות.' },
+  { id: 'geo-filter', domain: 'גיאוגרפיה', title: 'סינון גיאוגרפי', question: 'אילו יישובים נמצאים באזור הצפון או רמת הגולן?', components: 'ישות אזור גיאוגרפי (פוליגון) → קלט פוליגון / אזור בקוביית ערים בישראל.', success: 'בחירה ברמת הגולן תחזיר את קצרין ומבוא חמה; בחירה בצפון תחזיר גם את חיפה.' },
+  { id: 'flight-diversions', domain: 'תעופה אזרחית', title: 'חקירת טיסות מתקדמת', question: 'אילו חברות תעופה חוו הכי הרבה הסטות טיסה?', components: 'נחיתות בפועל + נתיבי טיסות → JOIN לפי מזהה טיסה → השוואת שדות: יעד מתוכנן שונה משדה נחיתה בפועל → קיבוץ וגרף לפי חברת תעופה.', success: 'בטבלה יישארו רק טיסות שבהן היעד המתוכנן שונה מהנחיתה בפועל; סכום הספירות בקבוצות שווה למספר ההסטות בתג הירוק.' },
+  { id: 'hospital-districts', domain: 'בריאות', title: 'בתי חולים לפי מחוז', question: 'באיזה מחוז נמצאים הכי הרבה בתי חולים במאגר?', components: 'בתי חולים בישראל + ערים בישראל → JOIN לפי עיר → סינון וקיבוץ לפי מחוז → גרף עמודות.', success: 'התג של ה-JOIN יציג 7 מוסדות; הספירות לפי מחוז יהיו 2 בחיפה, 2 בדרום, 2 במרכז ו-1 בצפון, וביחד 7.' }
+];
 function renderSide() {
   const nav = [['learn', '🏠', 'המסלול'], ['glossary', '📖', 'מילון מושגים'], ['sandbox', '🧪', 'ארגז חול'], ['league', '🏅', 'ליגה'], ['ach', '🎖️', 'הישגים'], ['profile', '👤', 'פרופיל']];
   $('#side').innerHTML = `<div class="brand">${MASCOT('happy', 44)}<div>FLOW<small>אקדמי · לומדים לבנות מארזים</small></div></div>` +
@@ -97,8 +105,8 @@ function render() {
   else if (page === 'glossary') m.innerHTML = `<div class="page"><h1>📖 מילון מושגים</h1><p class="sub">כל המושגים של FLOW במקום אחד. חזרו לכאן מתי שתרצו.</p>${window.FA_GLOSSARY.map(([em, t, d]) => `<div class="gl"><span class="em">${em}</span><div><h4>${t}</h4><p>${d}</p></div></div>`).join('')}</div>`;
   else if (page === 'ach') m.innerHTML = `<div class="page"><h1>🎖️ הישגים</h1><p class="sub">${ACH.filter(a => a.ok()).length} מתוך ${ACH.length} הושגו</p>${ACH.map(a => `<div class="ach ${a.ok() ? 'got' : ''}"><div class="b">${a.em}</div><div><h4>${a.t}</h4><div style="color:#777">${a.d}</div></div>${a.ok() ? '<span style="margin-right:auto;color:var(--green-d);font-weight:800">✓ הושג</span>' : ''}</div>`).join('')}</div>`;
   else if (page === 'league') m.innerHTML = `<div class="page" style="text-align:center"><div style="font-size:70px">🏅</div><h1>ליגת הקוביות</h1><p class="sub">צברו XP בשיעורים כדי לעלות בטבלה. 3 הראשונים עולים לליגת היהלום 💎</p><div class="card" style="max-width:440px;margin:0 auto;text-align:right">${leagueHtml()}</div></div>`;
-  else if (page === 'sandbox') m.innerHTML = `<div class="page" style="text-align:center">${MASCOT('happy', 120)}<h1>🧪 ארגז חול</h1><p class="sub">קנבס חופשי עם כל הקוביות: עלייה, רווחה, ערים בישראל ו-JOIN. נסו שאלות משלכם – אין ציונים ואין לבבות.</p><button class="btn" data-act="sandbox">פתיחת הקנבס</button>
-    <div class="card" style="text-align:right;margin-top:30px"><h3>💡 רעיונות לשאלות</h3><ul style="line-height:1.9;margin:0;padding-right:20px"><li>כמה עולים מאוקראינה מוכרים לרווחה?</li><li>באיזה מחוז גרים האנשים שהסטטוס שלהם "חסמים תפקודיים"? (חברו את הרווחה ל"ערים בישראל" לפי עיר מגורים)</li><li>מה קורה אם מחברים JOIN לפי עיר במקום תעודת זהות? למה התוצאה לא נכונה?</li></ul></div></div>`;
+  else if (page === 'sandbox') m.innerHTML = `<div class="page" style="text-align:center">${MASCOT('happy', 120)}<h1>🧪 ארגז חול</h1><p class="sub">תרגלו שאלות מעולמות הרווחה, השירותים החברתיים, הבריאות, הגיאוגרפיה והתעופה האזרחית. בחרו תרחיש או פתחו קנבס ריק; אין ציונים ואין לבבות. כל נתוני התרגול זמינים מקומית גם ללא אינטרנט.</p><button class="btn" data-act="sandbox">פתיחת קנבס ריק</button>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;text-align:right;margin-top:28px">${SANDBOX_SCENARIOS.map(s => `<article class="card" style="margin:0;height:100%;display:flex;flex-direction:column;align-items:flex-start"><h3 style="margin-top:0">🧪 ${esc(s.title)}</h3><span style="display:inline-block;background:#e3f4f5;color:#2a8f97;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:700">${esc(s.domain)}</span><p><b>השאלה העסקית:</b> ${esc(s.question)}</p><p><b>קוביות וכלים:</b> ${esc(s.components)}</p><p><b>איך תדעו שהצליח?</b> ${esc(s.success)}</p><button class="btn" style="margin-top:auto" data-act="sandbox" data-scenario="${s.id}">תרגול התרחיש</button></article>`).join('')}</div></div>`;
   else if (page === 'profile') m.innerHTML = `<div class="page"><h1>👤 פרופיל</h1><p class="sub">ההתקדמות נשמרת בדפדפן הזה בלבד.</p>
     <div class="card"><h3>השם שלכם</h3><input id="pName" value="${esc(P.name)}" placeholder="השם שיופיע בתעודה ובליגה" style="width:100%;height:44px;border:2px solid #e5e5e5;border-radius:12px;padding:0 12px;font-family:inherit;font-size:16px"></div>
     <div class="card"><h3>הגדרות</h3><label style="display:flex;gap:10px;align-items:center;margin-bottom:12px;font-size:15px"><input type="checkbox" id="pSound" ${P.sound ? 'checked' : ''}> צלילים</label>
@@ -135,7 +143,10 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act;
   if (act === 'start') { $('.pop')?.remove(); startLesson(ALL.find(x => x.id === a.dataset.id)); }
-  if (act === 'sandbox') window.FA_BUILDER.open('sandbox', () => { });
+  if (act === 'sandbox') {
+    const scenario = SANDBOX_SCENARIOS.find(s => s.id === a.dataset.scenario);
+    window.FA_BUILDER.open('sandbox', () => { }, scenario);
+  }
   if (act === 'reset') confirmBox('לאפס את כל ההתקדמות?', 'כל השיעורים, ה-XP וההישגים יימחקו.', 'כן, לאפס', () => { try { localStorage.removeItem(KEY); } catch (er) { } location.reload(); });
   if (act === 'cert') certificate();
   if (act === 'closeModal') $('#modal')?.remove();
@@ -290,7 +301,7 @@ function outOfHearts() {
 function certificate() {
   const d = new Date().toLocaleDateString('he-IL');
   modal(`<div class="cert">${MASCOT('party', 90)}<div style="font-weight:800;color:var(--gold-d);letter-spacing:1px">FLOW אקדמי</div><h2>תעודת בונה מארזים מוסמך</h2><p style="font-size:16px">מוענקת בזאת ל</p>
-    <input id="certName" value="${esc(P.name)}" placeholder="הקלידו את שמכם"><p style="font-size:15px;line-height:1.7;margin-top:18px">על השלמת המסלול: טבלאות ומזהים, קוביות ופרמטרים, ישויות, <b>JOIN</b>, בניית מארז והפקת תובנה –<br>ובניית מארז שמזהה <b>טיסות שנחתו ביעד שונה מהמתוכנן</b> – כולל העלאת דרישה לקובייה חדשה והפקת מסמך.</p>
+    <input id="certName" value="${esc(P.name)}" placeholder="הקלידו את שמכם"><p style="font-size:15px;line-height:1.7;margin-top:18px">על השלמת המסלול: טבלאות ומזהים, קוביות ופרמטרים, ישויות, <b>JOIN</b>, בניית מארז והפקת תובנה. פרויקט הגמר משתמש בדוגמה של <b>תעופה אזרחית</b>; בארגז החול תרגלתם גם נתוני רווחה, אוכלוסייה, בריאות וגיאוגרפיה.</p>
     <p style="color:#777">${d} · ⚡ ${P.xp} XP</p><button class="btn gold" onclick="window.print()">🖨️ הדפסה</button></div>`, 700);
   $('#certName').oninput = e => { P.name = e.target.value; save(); };
   confetti();

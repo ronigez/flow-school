@@ -1,11 +1,12 @@
 /* FLOW אקדמי – קנבס זהה ל-FLOW + העוזר האישי קובי + פרויקט הגמר */
 (function () {
 'use strict';
+const WALL_URL = 'http://localhost:5173/';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const h = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
-const { OLIM, WELFARE } = window.FA_DATA;
+const { OLIM, WELFARE, CITIES, HOSPITALS } = window.FA_DATA;
 const FL = window.FA_FLIGHTS;
 const { MASCOT } = window.FA_UI;
 const fx = k => window.FA_FX?.sound(k);
@@ -55,33 +56,53 @@ const IC = {
 const ic = (n, s = 16) => `<svg class="i" style="width:${s}px;height:${s}px" ${(IC[n] || IC.doc).slice(5)}`;
 
 /* ================= data definitions ================= */
-const LABEL = { fid: 'מזהה טיסה', flight: 'מספר טיסה', airline: 'חברת תעופה', origin: 'שדה מוצא', planned: 'יעד מתוכנן', sched: 'זמן נחיתה מתוכנן', aircraft: 'מטוס (רישום)', actual: 'שדה נחיתה בפועל', landed: 'זמן נחיתה בפועל', ldate: 'תאריך', id: 'תעודת זהות', name: 'שם', country: 'ארץ מוצא', status: 'סטטוס הגירה', wstatus: 'סטטוס אישי', city: 'עיר מגורים', value: 'ערך' };
-const FICON = { fid: 'key', flight: 'plane', airline: 'doc', origin: 'pin', planned: 'pin', actual: 'pin', sched: 'clock', landed: 'clock', ldate: 'clock', aircraft: 'doc', id: 'person', name: 'doc', country: 'doc', status: 'doc', wstatus: 'doc', city: 'home', value: 'doc' };
+const LABEL = { fid: 'מזהה טיסה', flight: 'מספר טיסה', airline: 'חברת תעופה', origin: 'שדה מוצא', planned: 'יעד מתוכנן', sched: 'זמן נחיתה מתוכנן', aircraft: 'מטוס (רישום)', actual: 'שדה נחיתה בפועל', landed: 'זמן נחיתה בפועל', ldate: 'תאריך', id: 'תעודת זהות', name: 'שם', country: 'ארץ מוצא', status: 'סטטוס הגירה', wstatus: 'סטטוס אישי', city: 'עיר מגורים', district: 'מחוז', type: 'סוג יישוב', polygon: 'פוליגון / אזור', hospitalId: 'מזהה מוסד', hospital: 'שם בית חולים', careType: 'סוג שירות', beds: 'מספר מיטות', count: 'מספר רשומות', value: 'ערך' };
+const FICON = { fid: 'key', flight: 'plane', airline: 'doc', origin: 'pin', planned: 'pin', actual: 'pin', sched: 'clock', landed: 'clock', ldate: 'clock', aircraft: 'doc', id: 'person', name: 'doc', country: 'doc', status: 'doc', wstatus: 'doc', city: 'home', district: 'pin', type: 'doc', polygon: 'pin', hospitalId: 'key', hospital: 'doc', careType: 'doc', beds: 'chart', count: 'chart', value: 'doc' };
 const fld = k => ({ key: k, label: LABEL[k] || k, icon: FICON[k] || 'doc' });
 const strip = rows => rows.map(r => { const o = {}; for (const k in r) if (k[0] !== '_') o[k] = r[k]; return o; });
 const uniq = (rows, k) => [...new Set(rows.map(r => r[k]))].sort((a, b) => String(a).localeCompare(String(b), 'he'));
 const LAND = strip(FL.landed), ROUTE = strip(FL.planned);
+const CITY_POLYGONS = ['צפון', 'מרכז', 'דרום', 'רמת הגולן'];
 
 const DEFS = {
   landings: { kind: 'cube', name: 'נחיתות בפועל - מכ"מ אזרחי', icon: 'plane', folder: 'רשות שדות התעופה', rows: () => LAND,
     desc: 'כל הנחיתות שנקלטו במכ"ם האזרחי (ADS-B) במרץ 2026: איזו טיסה, איזה מטוס, איפה ומתי נחתה בפועל.',
+    ownerName: 'צוות נתוני תעופה', ownerPhone: '050-000-0001', guide: 'סננו לפי תאריך או שדה נחיתה בפועל. חברו למאגר נתיבי טיסות לפי מזהה טיסה כדי להשוות בין היעד המתוכנן ליעד בפועל.',
     inputs: ['fid', 'flight', 'ldate', 'actual'], outputs: ['fid', 'flight', 'aircraft', 'actual', 'landed', 'ldate'],
     opts: { ldate: uniq(LAND, 'ldate'), actual: uniq(LAND, 'actual') }, sections: [['פרטי טיסה', ['fid', 'flight']], ['פרמטרים נוספים', ['ldate', 'actual']]] },
   routes: { kind: 'cube', name: 'נתיבי טיסות', icon: 'route', folder: 'רשות שדות התעופה', rows: () => ROUTE, gated: true,
-    desc: 'תוכניות הטיסה שהוגשו: מספר טיסה, חברה, שדה מוצא, יעד מתוכנן וזמן נחיתה מתוכנן. נוספה בעקבות דרישת משתמש!',
+    desc: 'קוביית דוגמה מקומית לתרגול: מספר טיסה, חברה, שדה מוצא, יעד מתוכנן וזמן נחיתה מתוכנן.',
+    ownerName: 'צוות נתוני תעופה', ownerPhone: '050-000-0001', guide: 'סננו לפי חברת תעופה, שדה מוצא או יעד מתוכנן. חברו לנחיתות בפועל לפי מזהה טיסה כדי לבדוק אם היעד שהוזן תואם ליעד הנחיתה.',
     inputs: ['fid', 'flight', 'airline', 'origin', 'planned'], outputs: ['fid', 'flight', 'airline', 'origin', 'planned', 'sched'],
     opts: { airline: uniq(ROUTE, 'airline'), origin: uniq(ROUTE, 'origin'), planned: uniq(ROUTE, 'planned') }, sections: [['פרטי טיסה', ['fid', 'flight', 'airline']], ['מסלול', ['origin', 'planned']]] },
   welfare: { kind: 'cube', name: 'מצב אישי - משרד הרווחה', icon: 'personBig', folder: 'משרד הרווחה', rows: () => WELFARE.rows,
     desc: 'מצב אישי וסטטוס של אזרחים המוכרים במשרד הרווחה.', inputs: ['id', 'wstatus', 'city'], outputs: ['id', 'wstatus', 'city'],
+    ownerName: 'צוות תרגול רווחה', ownerPhone: '050-000-0002', guide: 'סננו לפי סטטוס אישי או עיר מגורים. בחיבור למאגר אחר, העדיפו מזהה ייחודי כמו תעודת זהות על פני עיר, שעלולה להתאים לרשומות רבות.',
     opts: { wstatus: uniq(WELFARE.rows, 'wstatus'), city: uniq(WELFARE.rows, 'city') }, sections: [['פרטים אישיים', ['id', 'city']], ['פרטים נוספים', ['wstatus']]] },
   olim: { kind: 'cube', name: 'נתונים אישיים - משרד העלייה', icon: 'flag', folder: 'משרד העלייה והקליטה', rows: () => OLIM.rows,
-    desc: 'פרטים אישיים של עולים מתוך מאגרי משרד העלייה והקליטה.', inputs: ['id', 'status', 'country'], outputs: ['id', 'name', 'country', 'status'],
+    desc: 'פרטים אישיים של עולים מתוך מאגרי משרד העלייה והקליטה.', inputs: ['id', 'status', 'country'], outputs: ['id', 'name', 'country', 'status', 'city'],
+    ownerName: 'צוות תרגול עלייה וקליטה', ownerPhone: '050-000-0003', guide: 'סננו לפי ארץ מוצא או סטטוס. הפלט כולל גם עיר מגורים, וניתן לחבר אותו למאגר ערים לפי עיר כדי להוסיף מחוז וסוג יישוב.',
     opts: { status: uniq(OLIM.rows, 'status'), country: uniq(OLIM.rows, 'country') }, sections: [['פרטים אישיים', ['id', 'country']], ['פרטי מערכת', ['status']]] },
+  cities: { kind: 'cube', name: 'ערים בישראל', icon: 'pin', folder: 'שכבות מידע', rows: () => CITIES.rows,
+    desc: 'שכבת יישובים מקומית לתרגול חיבורים וסינון לפי מחוז, סוג יישוב ופוליגון גיאוגרפי.',
+    ownerName: 'צוות שכבות מידע', ownerPhone: '050-000-0004', guide: 'בחרו יישוב, מחוז או סוג יישוב לסינון. אפשר לחבר ישות "אזור גיאוגרפי (פוליגון)" לקלט הפוליגון, או לחבר למאגר אחר לפי עיר.',
+    inputs: ['city', 'district', 'type', 'polygon'], outputs: ['city', 'district', 'type'],
+    opts: { city: uniq(CITIES.rows, 'city'), district: uniq(CITIES.rows, 'district'), type: uniq(CITIES.rows, 'type'), polygon: CITY_POLYGONS },
+    sections: [['פרטי יישוב', ['city', 'district', 'type']], ['אזור גיאוגרפי', ['polygon']]] },
+  hospitals: { kind: 'cube', name: 'בתי חולים בישראל', icon: 'home', folder: 'בתי חולים', rows: () => HOSPITALS.rows,
+    desc: 'מאגר תרגול מקומי עם נתונים מדומים על בתי חולים. אין בו מידע על מטופלים.',
+    ownerName: 'צוות תרגול בריאות', ownerPhone: '050-000-0005', guide: 'סננו לפי עיר או סוג שירות והשוו בין מוסדות באמצעות מזהה מוסד. מספר המיטות זמין בפלט ואפשר להשתמש בו להצגה בטבלה או בגרף.',
+    inputs: ['hospitalId', 'city', 'careType', 'beds'], outputs: ['hospitalId', 'hospital', 'city', 'careType', 'beds'],
+    opts: { hospitalId: uniq(HOSPITALS.rows, 'hospitalId'), city: uniq(HOSPITALS.rows, 'city'), careType: uniq(HOSPITALS.rows, 'careType') },
+    sections: [['פרטי מוסד', ['hospitalId', 'city']], ['פרטים נוספים', ['careType', 'beds']]] },
   join: { kind: 'tool', name: 'מיזוג תוצאות - JOIN', icon: 'merge', desc: 'מחבר שתי קוביות לפי מפתח משותף. מחזיר רק רשומות שהמפתח שלהן מופיע בשני הצדדים, עם העמודות של שניהם.', ins: [['c1', 'קובייה 1'], ['c2', 'קובייה 2']] },
+  union: { kind: 'tool', name: 'איחוד תוצאות - UNION', icon: 'merge', desc: 'מאחד שתי רשימות בעלות מבנה דומה ומסיר רשומות זהות.', ins: [['c1', 'קובייה 1'], ['c2', 'קובייה 2']] },
+  group: { kind: 'tool', name: 'סינון וקיבוץ נתונים', icon: 'chart', desc: 'מקבץ רשומות לפי שדה נבחר ומציג את מספר הרשומות בכל קבוצה.', ins: [['src', 'מקור נתונים']] },
   compare: { kind: 'tool', name: 'השוואת שדות', icon: 'compare', desc: 'משווה בין שני שדות באותה שורה ומשאיר רק את השורות שעומדות בתנאי (שווה / שונה).', ins: [['src', 'מקור נתונים']] },
   doc: { kind: 'follow', name: 'הפקת מסמך', icon: 'docGen', desc: 'טיפול המשך: לוקחת את התוצאות ומפיקה מהן מסמך מסודר – רקע, ממצאים, גרף, פירוט והמלצות.', ins: [['src', 'מקור נתונים']] },
   text: { kind: 'ent', name: 'טקסט', icon: 'textE', desc: 'ישות: ערך טקסט שמזינים ומחברים לשדה קלט.' },
-  time: { kind: 'ent', name: 'טווח זמנים', icon: 'clockO', desc: 'ישות: תאריך או טווח תאריכים.' }
+  time: { kind: 'ent', name: 'טווח זמנים', icon: 'clockO', desc: 'ישות: תאריך או טווח תאריכים.' },
+  geo: { kind: 'ent', name: 'אזור גיאוגרפי (פוליגון)', icon: 'pin', desc: 'ישות: אזור לבחירה שמתחבר לשדה הפוליגון בקוביית ערים בישראל.', values: CITY_POLYGONS }
 };
 
 /* ================= missions ================= */
@@ -101,14 +122,15 @@ const MISSIONS = {
   },
   final: {
     title: 'פרויקט גמר: הסטות טיסה', pkg: 'זיהוי הסטות טיסה - מרץ 2026',
-    question: '✈️ <b>זהו את כל הטיסות שנחתו ביעד שונה מהיעד שאליו הן תוכננו להגיע</b> (מרץ 2026) – והפיקו על זה מסמך למפקד מרכז השליטה.',
-    intro: 'ברוכים הבאים לפרויקט הגמר! 🏆 הפעם זה אמיתי: כמעט 3,000 טיסות של חודש שלם. אני כאן לכל שאלה – פשוט כתבו לי.',
+    question: '✈️ <b>זהו את כל הטיסות שנחתו ביעד שונה מהיעד שאליו הן תוכננו להגיע</b> (מרץ 2026) – והפיקו דוח למנהלת התפעול.',
+    intro: 'ברוכים הבאים לפרויקט הגמר! 🏆 ננתח נתוני תעופה אזרחית של חודש שלם. אותם כלים מתאימים גם לנתוני בריאות, רווחה ושירותים ציבוריים. אני כאן לכל שאלה – פשוט כתבו לי.',
     steps: [
       { t: 'הוסיפו את הקובייה "נחיתות בפועל - מכ"מ אזרחי" (מאגרים ← רשות שדות התעופה)', hint: 'פתחו את <b>קטלוג הקוביות</b> ← מאגרים ← תיקיית "רשות שדות התעופה".', target: () => catTarget('landings'), ok: s => has(s, 'landings') },
       { t: 'הקובייה יודעת איפה כל טיסה <b>נחתה</b>. אבל לאן היא <b>תוכננה</b> לנחות? חפשו בקטלוג קובייה עם היעד המתוכנן', hint: 'הציצו בשדות של הקובייה: יש "שדה נחיתה בפועל" – אבל אין "יעד מתוכנן". חפשו בקטלוג קובייה של <b>נתיבי טיסות</b> / תוכניות טיסה.', target: () => { openCat('repos'); return $('#fCatQ'); }, ok: s => s.flags.searched || s.flags.asked },
       { t: 'לא מצאתם? שאלו את קובי איפה הקובייה', hint: 'כתבו לי כאן למטה – למשל: <i>"איפה הקובייה של נתיבי הטיסות?"</i>', target: () => $('#kIn'), ok: s => s.flags.asked },
-      { t: 'העלו דרישה לקובייה חדשה', hint: 'לחצו על <b>"איך מבקשים קובייה חדשה?"</b> בהודעה שלי.', target: () => $('[data-ka=req]'), ok: s => s.flags.reqDone },
-      { t: 'הוסיפו את הקובייה החדשה "נתיבי טיסות"', hint: 'היא מחכה לכם בקטלוג ← מאגרים ← רשות שדות התעופה, עם תגית "חדש!".', target: () => catTarget('routes'), ok: s => has(s, 'routes') },
+      { t: 'פתחו את הכותל כדי ללמוד היכן מגישים דרישה', hint: 'פתחו את הקישור למערכת הכותל בלשונית חדשה. הלומדה לא שולחת דרישה ולא יכולה לבדוק את סטטוס הטיפול.', target: () => $('[data-ka=req]'), ok: s => s.flags.wallOpened },
+      { t: 'חזרו ללומדה והמשיכו עם קוביית הדוגמה המקומית', hint: 'לחצו על "המשך עם קוביית הדוגמה". זו קובייה מקומית לתרגול, לא תוצאה של הגשה או פיתוח בכותל.', target: () => $('#continueSample'), ok: s => s.flags.sampleRoutesUnlocked },
+      { t: 'הוסיפו את קוביית הדוגמה "נתיבי טיסות"', hint: 'היא זמינה בקטלוג ← מאגרים ← רשות שדות התעופה ומסומנת "דוגמה".', target: () => catTarget('routes'), ok: s => has(s, 'routes') },
       { t: 'הוסיפו "מיזוג תוצאות - JOIN" (כלי עזר) וחברו אליו את "כל תוצאות הקובייה" של שתי הקוביות', hint: 'גררו קו מהעיגול שליד <b>"כל תוצאות הקובייה"</b> (בתחתית כל קובייה) אל "קובייה 1" ו"קובייה 2" של ה-JOIN.', target: () => has(S, 'join') ? $('.fn[data-k=join] .fport[data-d=in]') : catTarget('join'), ok: s => { const j = has(s, 'join'); return j && srcDefs(j).includes('landings') && srcDefs(j).includes('routes'); } },
       { t: 'בחרו ב-JOIN מפתח חיבור שמזהה <b>טיסה אחת בדיוק</b>', hint: 'לחצו על ה-JOIN. שימו לב: מספר טיסה (LY315) חוזר <b>כל יום</b>... איזה שדה ייחודי לטיסה אחת ביום אחד?', target: () => $('[data-pf=key]'), ok: s => has(s, 'join')?.params.key === 'fid' },
       { t: 'הוסיפו "השוואת שדות" (כלי עזר) וחברו אליו את תוצאות ה-JOIN', hint: 'עכשיו בכל שורה יש גם יעד מתוכנן וגם שדה נחיתה בפועל. כלי ההשוואה ישאיר רק את השורות שבהן הם שונים.', target: () => has(S, 'compare') ? $('.fn[data-k=compare] .fport[data-d=in]') : catTarget('compare'), ok: s => { const c = has(s, 'compare'); return c && srcDefs(c).includes('join'); } },
@@ -126,12 +148,34 @@ const MISSIONS = {
 
 /* ================= state ================= */
 let S, M, onDone, uid = 0, ver = 0;
+let winMove, winUp, winWheel;
 const cache = new Map();
 const node = id => S.nodes.find(n => n.id === id);
 const has = (s, d) => s.nodes.find(n => n.def === d);
 const D = n => DEFS[n.def];
 const srcDefs = n => S.edges.filter(e => e.t === n.id).map(e => node(e.f)?.def);
-const sig = n => { const seen = new Set(); const walk = x => { if (!x || seen.has(x.id)) return ''; seen.add(x.id); return (x.def === 'doc' ? '' : JSON.stringify(x.params)) + S.edges.filter(e => e.t === x.id).map(e => e.f + e.fp + e.tp + walk(node(e.f))).join('|'); }; return walk(n); };
+const signatureCache = new Map();
+const incomingEdges = () => {
+  const byTarget = new Map();
+  S.edges.forEach(e => {
+    if (!byTarget.has(e.t)) byTarget.set(e.t, []);
+    byTarget.get(e.t).push(e);
+  });
+  return byTarget;
+};
+const sig = n => {
+  if (!n) return '';
+  if (signatureCache.has(n.id)) return signatureCache.get(n.id);
+  const seen = new Set(), edgesByTarget = incomingEdges();
+  const walk = x => {
+    if (!x || seen.has(x.id)) return '';
+    seen.add(x.id);
+    return (x.def === 'doc' ? '' : JSON.stringify(x.params)) + (edgesByTarget.get(x.id) || []).map(e => e.f + e.fp + e.tp + walk(node(e.f))).join('|');
+  };
+  const value = walk(n);
+  signatureCache.set(n.id, value);
+  return value;
+};
 const ranOk = n => !!(n && n.count != null && n.ranSig === sig(n));
 const titleOf = n => n.title || (D(n).kind === 'ent' ? (n.params.value || D(n).name) : D(n).name);
 
@@ -148,11 +192,14 @@ function compute(n) {
   if (d.kind === 'ent') return [{ value: n.params.value || '' }];
   if (d.kind === 'cube') {
     let rows = d.rows();
-    for (const [p, v] of Object.entries(n.params)) { if (!v) continue; rows = d.opts[p] ? rows.filter(r => r[p] === v) : rows.filter(r => String(r[p]).includes(v)); }
+    for (const [p, v] of Object.entries(n.params)) {
+      if (!v) continue;
+      rows = d.opts[p] ? rows.filter(r => Array.isArray(r[p]) ? r[p].includes(v) : r[p] === v) : rows.filter(r => String(r[p]).includes(v));
+    }
     for (const e of S.edges.filter(x => x.t === n.id)) {
       const src = node(e.f), sr = rowsOf(src); if (!sr) return null;
       const vals = new Set(sr.map(r => D(src).kind === 'ent' ? r.value : r[e.fp === 'all' ? e.tp : e.fp]));
-      rows = rows.filter(r => vals.has(r[e.tp]));
+      rows = rows.filter(r => Array.isArray(r[e.tp]) ? r[e.tp].some(v => vals.has(v)) : vals.has(r[e.tp]));
     }
     return rows;
   }
@@ -164,6 +211,25 @@ function compute(n) {
     const out = [];
     for (const r of A) { const m = idx.get(r[k]); if (m) for (const x of m) { out.push({ ...r, ...x }); if (out.length > 120000) return out; } }
     return out;
+  }
+  if (n.def === 'union') {
+    const a = inEdge(n, 'c1'), b = inEdge(n, 'c2');
+    if (!a || !b) return null;
+    const A = rowsOf(node(a.f)), B = rowsOf(node(b.f)); if (!A || !B) return null;
+    const cols = [...new Set([...colsOf(node(a.f)), ...colsOf(node(b.f))])], seen = new Set(), out = [];
+    for (const r of [...A, ...B]) {
+      const item = {}; cols.forEach(k => item[k] = r[k] ?? null);
+      const key = JSON.stringify(cols.map(k => item[k]));
+      if (!seen.has(key)) { seen.add(key); out.push(item); }
+    }
+    return out;
+  }
+  if (n.def === 'group') {
+    const s = inEdge(n, 'src'), field = n.params.field; if (!s || !field) return null;
+    const src = node(s.f), R = rowsOf(src); if (!R || !colsOf(src).includes(field)) return null;
+    const counts = new Map();
+    R.forEach(r => { const value = r[field] ?? ''; counts.set(value, (counts.get(value) || 0) + 1); });
+    return [...counts].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'he')).map(([value, count]) => ({ [field]: value, count }));
   }
   const s = inEdge(n, 'src'); if (!s) return null;
   const R = rowsOf(node(s.f)); if (!R) return null;
@@ -177,18 +243,25 @@ function colsOf(n) {
   const d = D(n);
   if (d.kind === 'cube') return d.outputs;
   if (d.kind === 'ent') return ['value'];
-  if (n.def === 'join') { const a = inEdge(n, 'c1'), b = inEdge(n, 'c2'); return [...new Set([...(a ? colsOf(node(a.f)) : []), ...(b ? colsOf(node(b.f)) : [])])]; }
+  if (n.def === 'join' || n.def === 'union') { const a = inEdge(n, 'c1'), b = inEdge(n, 'c2'); return [...new Set([...(a ? colsOf(node(a.f)) : []), ...(b ? colsOf(node(b.f)) : [])])]; }
+  if (n.def === 'group') return n.params.field ? [n.params.field, 'count'] : [];
   const s = inEdge(n, 'src'); return s ? colsOf(node(s.f)) : [];
 }
 const inFields = n => { const d = D(n); return d.kind === 'cube' ? d.inputs.map(fld) : d.kind === 'ent' ? [] : d.ins.map(([k, l]) => ({ key: k, label: l, icon: 'merge' })); };
 const outFields = n => colsOf(n).map(fld);
-function changed() { ver++; cache.clear(); }
+function changed() { ver++; cache.clear(); signatureCache.clear(); }
 
 /* ================= open / close ================= */
-function open(mid, cb) {
-  M = MISSIONS[mid]; onDone = cb; uid = 0; ver = 0; cache.clear();
-  S = { mission: mid, nodes: [], edges: [], view: { x: 0, y: 0, k: 1 }, sel: null, panel: null, catTab: 'repos', catQ: '', catOpen: {}, results: null, resTab: 'table', resH: null, resShown: 100, resFilters: {}, resSel: -1,
-    mode: 'query', run: { state: 'idle', total: 0, done: 0, elapsed: 0 }, answer: [], viz: {}, flags: {}, unlocked: { routes: mid !== 'final' }, fav: false, tbMin: false, runOpen: false, quizI: 0, finished: false };
+function open(mid, cb, scenario) {
+  const base = MISSIONS[mid];
+  M = scenario && mid === 'sandbox' ? {
+    ...base,
+    intro: `${base.intro}<br><br><b>תרחיש: ${esc(scenario.title)}</b><br>שלבו: ${esc(scenario.components)}.<br>בדיקת הצלחה: ${esc(scenario.success)}`,
+    question: esc(scenario.question)
+  } : base;
+  onDone = cb; uid = 0; ver = 0; cache.clear(); signatureCache.clear();
+  S = { mission: mid, nodes: [], edges: [], view: { x: 0, y: 0, k: 1 }, sel: null, panel: null, cubeInfoNode: null, cubeInfoView: 'details', catTab: 'repos', catQ: '', catOpen: {}, results: null, resTab: 'table', resH: null, resShown: 100, resFilters: {}, resSel: -1,
+    mode: 'query', run: { state: 'idle', total: 0, done: 0, elapsed: 0 }, answer: [], viz: {}, flags: {}, scenario: scenario?.id || null, unlocked: { routes: mid !== 'final' }, fav: false, tbMin: false, runOpen: false, quizI: 0, finished: false };
   K = { open: true, msgs: [], unread: false, lastStep: -1 };
   const el = h(`<div id="builder"><div id="fHdr"></div><div id="fMain"><div id="fStage"><div id="fWorld"><svg id="fEdges"></svg></div></div><div id="fOv"></div><div id="fSideC"></div><div id="fResC"></div><div id="kobi"></div></div></div>`);
   document.body.appendChild(el);
@@ -200,6 +273,7 @@ function open(mid, cb) {
   tick();
 }
 function close(done) {
+  if (winMove) window.removeEventListener('mousemove', winMove); if (winUp) window.removeEventListener('mouseup', winUp); if (winWheel) window.removeEventListener('wheel', winWheel);
   window.removeEventListener('keydown', onKey);
   $('#builder')?.remove(); $('#freq')?.remove(); $('.fmodal-bg')?.remove();
   onDone && onDone(!!done);
@@ -224,10 +298,18 @@ function portRow(n, f, dir) {
 function summary(n) {
   const p = n.params;
   if (n.def === 'join') return p.key ? `<span class="chipf">🔑 מפתח: ${LABEL[p.key]}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">🔑 בחרו מפתח חיבור</span>';
+  if (n.def === 'union') return '<span class="chipf">➕ איחוד ללא כפילויות</span>';
+  if (n.def === 'group') return p.field ? `<span class="chipf">📊 קיבוץ לפי: ${LABEL[p.field]}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">📊 בחרו שדה לקיבוץ</span>';
   if (n.def === 'compare') return p.a && p.b && p.op ? `<span class="chipf">${LABEL[p.a]} ${p.op === 'ne' ? '≠' : '='} ${LABEL[p.b]}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">⚖️ הגדירו השוואה</span>';
   if (n.def === 'doc') return `<span class="chipf">📄 ${esc(p.title || 'מסמך')}</span>`;
+  if (n.def === 'geo') return p.value ? `<span class="chipf">🗺️ ${esc(p.value)}</span>` : '';
   const f = Object.entries(p).filter(([, v]) => v);
   return f.length ? f.map(([k, v]) => `<span class="chipf">🔎 ${LABEL[k]} = ${esc(v)}</span>`).join(' ') : '';
+}
+function docDefaults() {
+  return S.mission === 'final'
+    ? { title: 'דוח הסטות טיסה – מרץ 2026', to: 'מנהלת התפעול – רשות שדות התעופה', cls: 'בלמ"ס' }
+    : { title: 'דוח תוצאות המארז', to: 'מקבל/ת הדוח', cls: 'לשימוש פנימי' };
 }
 function nodeHtml(n) {
   const d = D(n), sel = S.sel === n.id;
@@ -277,14 +359,20 @@ function renderUI() {
     <div class="mid"><button class="sm" data-u="step" data-tip="הרץ את הקובייה הבאה">${ic('next', 16)}</button><button class="big" data-u="play" data-tip="${running ? 'השהיית הריצה' : 'הרצת המארז'}">${ic(running ? 'pause' : 'play', 26)}</button><button class="sm ring" data-u="restart" data-tip="הרץ את המארז מההתחלה">${ic('restart', 18)}</button></div>
     <div class="half l"><button class="tbb" data-u="sched">${ic('clockO', 19)}תזמון</button><button class="tbb ${S.fav ? 'on' : ''}" data-u="fav">${ic('star', 19)}הוסף מועדף</button><button class="tbb" data-u="save">${ic('save', 19)}שמור</button></div>
     <button class="collapse" data-u="tbmin">${S.tbMin ? '‹' : '›'}</button></div>`;
-  if (!S.panel) html += `<div class="fbtns right"><button class="fbtn" data-u="catalog" data-tip="CTRL + K"><span class="bi">${ic('cubePlus', 30)}</span>קטלוג<br>הקוביות</button><button class="fbtn" data-u="quick"><span class="bi">${ic('bolt', 22)}</span>הרצה<br>מהירה</button></div>`;
+  if (S.mode === 'answer') html += `<div class="fbtns right"><button class="fbtn" data-u="createGraph" style="background:#58cc02"><span class="bi" style="color:#fff">${ic('chart', 22)}</span>צור<br>גרף</button></div>`;
+  else if (!S.panel) html += `<div class="fbtns right"><button class="fbtn" data-u="catalog" data-tip="CTRL + K"><span class="bi">${ic('cubePlus', 30)}</span>קטלוג<br>הקוביות</button><button class="fbtn" data-u="quick"><span class="bi">${ic('bolt', 22)}</span>הרצה<br>מהירה</button></div>`;
   else if (S.panel === 'catalog') html += `<div class="fbtns right" style="right:380px"><button class="fbtn icononly" data-u="catalog"><span class="bi">${ic('cubePlus', 30)}</span></button></div>`;
   if (sel && D(sel).kind !== 'ent' && S.mode === 'query' && !S.results) {
-    html += `<div class="fbtns left"><button class="fbtn" data-u="params"><span class="bi">${ic('info', 20)}</span>פרטי<br>הקובייה</button><button class="fbtn" data-u="results"><span class="bi">${ic('chart', 20)}</span>מסך<br>התוצאות</button></div>
+    html += `<div class="fbtns left"><button class="fbtn" data-u="cubeInfo"><span class="bi">${ic('info', 20)}</span>פרטי<br>הקובייה</button><button class="fbtn" data-u="results"><span class="bi">${ic('chart', 20)}</span>מסך<br>התוצאות</button></div>
     <button id="fAllRes" data-u="results">כלל תוצאות הקובייה ${ic('chevU', 13)}</button>`;
   }
   ov.innerHTML = html;
-  if (S.mode === 'answer') renderAnswer(); else $('#fAns')?.remove();
+  if (S.mode === 'answer') renderAnswer();
+  else {
+    const answer = $('#fAns');
+    answer?._maps?.forEach(m => m.remove());
+    answer?.remove();
+  }
   $('#fStage').style.visibility = S.mode === 'answer' ? 'hidden' : 'visible';
 }
 function runboxHtml() {
@@ -298,22 +386,47 @@ function runboxHtml() {
 /* ---------- side panels ---------- */
 function renderSide() {
   const c = $('#fSideC');
-  if (!S.panel || S.mode === 'answer') { c.innerHTML = ''; return; }
+  if (S.mode === 'answer') { c.innerHTML = ''; return; }
+  const infoNode = node(S.cubeInfoNode);
+  if (infoNode && D(infoNode).kind === 'cube') {
+    c.innerHTML = `<div id="fCubeInfoC"></div>${S.panel === 'params' ? '<div id="fCubeParamsC"></div>' : ''}`;
+    if (S.panel === 'params') renderParams($('#fCubeParamsC'));
+    renderCubeInfo($('#fCubeInfoC'), infoNode);
+    return;
+  }
+  if (S.cubeInfoNode) S.cubeInfoNode = null;
+  if (!S.panel) { c.innerHTML = ''; return; }
   if (S.panel === 'catalog') return renderCatalog(c);
   if (S.panel === 'params') return renderParams(c);
   if (S.panel === 'details') {
     c.innerHTML = `<div class="fside"><button class="close" data-u="closePanel">${ic('x', 16)}</button><h3>פרטי המארז</h3><div class="scroll" style="padding:0 16px;line-height:2">
       <div><b>שם:</b> ${esc(M.pkg)}</div><div><b>שאלה:</b> ${M.question}</div><div><b>קוביות:</b> ${S.nodes.length}</div><div><b>חיבורים:</b> ${S.edges.length}</div><div><b>סטטוס:</b> ${S.run.state === 'done' ? 'הסתיים בהצלחה' : S.run.state === 'idle' ? 'טרם הורץ' : 'בריצה'}</div></div></div>`;
+    return;
   }
+}
+function renderCubeInfo(c, n) {
+  const d = D(n), documentation = S.cubeInfoView === 'documentation';
+  const content = documentation
+    ? `<h4>${esc(titleOf(n))}</h4><p>${esc(d.desc || '')}</p>
+      <h4>איך משתמשים בקובייה?</h4><p>${esc(d.guide || 'בחרו ערכי קלט לפי הצורך, הריצו את המארז ובדקו את מספר הרשומות ואת מסך התוצאות.')}</p>
+      <h4>שדות קלט</h4><p>${d.inputs.map(k => esc(LABEL[k])).join(' · ')}</p>
+      <h4>שדות פלט</h4><p>${d.outputs.map(k => esc(LABEL[k])).join(' · ')}</p>
+      <div class="cube-contact"><b>בעל הקובייה:</b> ${esc(d.ownerName)}<br><b>טלפון:</b> ${esc(d.ownerPhone)}<br><small>פרטי קשר פיקטיביים לצורכי הדגמה</small></div>`
+    : `<h4>${esc(titleOf(n))}</h4><p>${esc(d.desc || '')}</p>
+      <button class="cube-doc-launch" data-u="openCubeDoc">📘 תיעוד — איך משתמשים בקובייה</button>
+      <div class="cube-contact"><b>בעל הקובייה:</b> ${esc(d.ownerName)}<br><b>טלפון:</b> ${esc(d.ownerPhone)}<br><small>פרטי קשר פיקטיביים לצורכי הדגמה</small></div>
+      <div class="cube-info-meta"><b>תיקייה:</b> ${esc(d.folder)}<br><b>קלט:</b> ${d.inputs.map(k => esc(LABEL[k])).join(' · ')}<br><b>פלט:</b> ${d.outputs.map(k => esc(LABEL[k])).join(' · ')}<br><b>רשומות במאגר:</b> ${d.rows().length.toLocaleString('he-IL')}</div>`;
+  c.innerHTML = `<div class="fside cube-info-panel"><button class="close" data-u="${documentation ? 'closeCubeDoc' : 'closeCubeInfo'}">${ic('x', 16)}</button>
+    <h3>${documentation ? 'תיעוד הקובייה' : 'פרטי הקובייה'}</h3><div class="scroll cube-doc-side">${content}</div></div>`;
 }
 function catItems() {
   const it = (def, extra = {}) => ({ def, name: DEFS[def].name, icon: DEFS[def].icon, ...extra });
   return {
-    folders: [['משרד העלייה והקליטה', [it('olim')]], ['משרד הרווחה', [it('welfare')]], ['רשות שדות התעופה', [it('landings'), ...(S.unlocked.routes ? [it('routes', { isNew: S.mission === 'final' })] : [])]]],
-    ents: [it('text'), it('time')], tools: [it('join'), it('compare')], fu: [it('doc')]
+    folders: [['משרד העלייה והקליטה', [it('olim')]], ['משרד הרווחה', [it('welfare')]], ['רשות שדות התעופה', [it('landings'), ...(S.unlocked.routes ? [it('routes', { badge: S.mission === 'final' ? 'דוגמה' : '' })] : [])]], ...(S.mission === 'sandbox' ? [['שכבות מידע', [it('cities')]], ['בתי חולים', [it('hospitals')]]] : [])],
+    ents: [it('text'), it('time'), ...(S.mission === 'sandbox' ? [it('geo')] : [])], tools: [it('join'), it('compare'), ...(S.mission === 'sandbox' ? [it('union'), it('group')] : [])], fu: [it('doc')]
   };
 }
-function itemHtml(x) { return `<div class="citem" draggable="true" data-item="${x.def}"><span>${ic(x.icon === 'plane' ? 'plane' : x.icon, 22)}</span><span class="nm">${esc(x.name)}</span>${x.isNew ? '<span class="new">חדש!</span>' : ''}<span style="color:#bbb">${ic('star', 15)}</span></div>`; }
+function itemHtml(x) { return `<div class="citem" draggable="true" data-item="${x.def}"><span>${ic(x.icon === 'plane' ? 'plane' : x.icon, 22)}</span><span class="nm">${esc(x.name)}</span>${x.badge ? `<span class="new">${esc(x.badge)}</span>` : x.isNew ? '<span class="new">חדש!</span>' : ''}<span style="color:#bbb">${ic('star', 15)}</span></div>`; }
 function renderCatalog(c) {
   const C = catItems(), q = S.catQ.trim(), tab = S.catTab;
   let body = '';
@@ -352,6 +465,14 @@ function renderParams(c) {
     body = `<div class="fsect">${ic('chevD', 12)}הגדרות מיזוג</div><div class="ffld"><div class="lb">קובייה 1</div><div class="fsrc">${a ? esc(titleOf(node(a.f))) : 'לא מחובר – גררו קו מ"כל תוצאות הקובייה"'}</div></div><div class="ffld"><div class="lb">קובייה 2</div><div class="fsrc">${b ? esc(titleOf(node(b.f))) : 'לא מחובר'}</div></div>
       ${sel('key', 'מפתח החיבור', common.map(k => [k, LABEL[k]]), n.params.key, common.length ? 'שדה שקיים בשני הצדדים ומזהה רשומה אחת' : 'חברו שתי קוביות כדי לבחור מפתח')}
       <div class="ffld"><div class="hint" style="line-height:1.6">JOIN מחזיר רק שורות שהמפתח שלהן מופיע בשני הצדדים – עם העמודות של שניהם.</div></div>`;
+  } else if (n.def === 'union') {
+    const a = inEdge(n, 'c1'), b = inEdge(n, 'c2');
+    body = `<div class="fsect">${ic('chevD', 12)}הגדרות איחוד</div><div class="ffld"><div class="lb">קובייה 1</div><div class="fsrc">${a ? esc(titleOf(node(a.f))) : 'לא מחובר – גררו קו מ"כל תוצאות הקובייה"'}</div></div><div class="ffld"><div class="lb">קובייה 2</div><div class="fsrc">${b ? esc(titleOf(node(b.f))) : 'לא מחובר'}</div></div>
+      <div class="ffld"><div class="hint" style="line-height:1.6">UNION מצרף את הרשומות משתי הקוביות ומסיר רשומות זהות. שמות השדות נשמרים, ושדה חסר מקבל ערך ריק.</div></div>`;
+  } else if (n.def === 'group') {
+    const s = inEdge(n, 'src'), cols = s ? colsOf(node(s.f)).map(k => [k, LABEL[k] || k]) : [];
+    body = `<div class="fsect">${ic('chevD', 12)}קיבוץ וספירה</div>${cols.length ? sel('field', 'קבץ לפי שדה', cols, n.params.field) : '<div class="ffld"><div class="fsrc">חברו קודם מקור נתונים</div></div>'}
+      <div class="ffld"><div class="hint" style="line-height:1.6">התוצאה תכלול שורה לכל ערך ייחודי ועמודה עם מספר הרשומות באותה קבוצה.</div></div>`;
   } else if (n.def === 'compare') {
     const cols = colsOf(n).map(k => [k, LABEL[k]]);
     body = `<div class="fsect">${ic('chevD', 12)}תנאי ההשוואה</div>${cols.length ? '' : '<div class="ffld"><div class="fsrc">חברו קודם מקור נתונים</div></div>'}
@@ -359,7 +480,8 @@ function renderParams(c) {
       <div class="ffld"><div class="hint" style="line-height:1.6">ההשוואה נעשית בכל שורה בנפרד, ומשאירה רק שורות שעומדות בתנאי.</div></div>`;
   } else if (n.def === 'doc') {
     const cols = colsOf(n).map(k => [k, LABEL[k]]);
-    n.params.title ??= 'דוח הסטות טיסה – מרץ 2026'; n.params.to ??= 'מפקד מרכז השליטה'; n.params.cls ??= 'בלמ"ס'; n.params.chart ??= cols.find(c => c[0] === 'actual') ? 'actual' : (cols[0]?.[0] || '');
+    const defaults = docDefaults();
+    n.params.title ??= defaults.title; n.params.to ??= defaults.to; n.params.cls ??= defaults.cls; n.params.chart ??= cols.find(c => c[0] === 'actual') ? 'actual' : (cols[0]?.[0] || '');
     body = `<div class="fsect">${ic('chevD', 12)}הגדרות המסמך</div>
       <div class="ffld"><div class="lb">כותרת (הנדון)</div><input class="finp" data-pf="title" value="${esc(n.params.title)}"></div>
       <div class="ffld"><div class="lb">אל</div><input class="finp" data-pf="to" value="${esc(n.params.to)}"></div>
@@ -367,7 +489,7 @@ function renderParams(c) {
       ${sel('chart', 'גרף במסמך – קיבוץ לפי', cols, n.params.chart)}
       ${ranOk(n) ? '<div class="ffld"><button class="fbtn-p" data-opendoc="' + n.id + '">📄 פתיחת המסמך</button></div>' : '<div class="ffld"><div class="hint">חברו מקור נתונים והריצו כדי להפיק את המסמך</div></div>'}`;
   } else if (d.kind === 'ent') {
-    body = `<div class="fsect">${ic('chevD', 12)}ערך</div><div class="ffld"><div class="lb">${d.name}</div><input class="finp" data-pf="value" value="${esc(n.params.value || '')}" placeholder="הזינו ערך..."></div>`;
+    body = `<div class="fsect">${ic('chevD', 12)}ערך</div><div class="ffld"><div class="lb">${d.name}</div>${d.values ? sel('value', d.name, d.values.map(v => [v, v]), n.params.value) : `<input class="finp" data-pf="value" value="${esc(n.params.value || '')}" placeholder="הזינו ערך...">`}</div>`;
   }
   c.innerHTML = `<div class="fside"><button class="close" data-u="closePanel">${ic('x', 16)}</button><h3>פרמטרים להרצת הקובייה</h3>
     <div style="display:flex;gap:6px;align-items:center;padding:0 16px;color:#999;font-size:12px">${ic(d.icon, 18)}<span>${esc(titleOf(n))}</span><span style="color:#3fb8c0;cursor:pointer" data-nt="info">${ic('info', 13)}</span></div>
@@ -384,7 +506,7 @@ function addNode(def, x, y) {
     const busy = (cx, cy) => S.nodes.some(n => cx < n.x + 344 && cx + 344 > n.x && cy < n.y + 300 && cy + 300 > n.y);
     outer: for (let r = 0; r < 10; r++) for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, 1], [-1, 1], [1, 1], [0, -1]]) { const cx = x + dx * r * 360, cy = y + dy * r * 330; if (!busy(cx, cy)) { x = cx; y = cy; break outer; } }
   }
-  const n = { id: 'n' + (++uid), def, x, y, params: def === 'doc' ? { title: 'דוח הסטות טיסה – מרץ 2026', to: 'מפקד מרכז השליטה', cls: 'בלמ"ס' } : {}, count: null };
+  const n = { id: 'n' + (++uid), def, x, y, params: def === 'doc' ? docDefaults() : {}, count: null };
   S.nodes.push(n); S.sel = n.id; changed(); fx('pop');
   renderNodes(); renderUI(); if (S.panel === 'params') renderSide();
   if (D(n).kind === 'cube' || D(n).kind === 'tool') ensureVisible(n);
@@ -403,7 +525,12 @@ function connect(from, to) {
   S.edges.push({ f: from.n, fp: from.p, t: to.n, tp: to.p }); changed(); fx('pop');
   renderNodes(); if (S.panel === 'params') renderSide(); tick();
 }
-function select(id) { S.sel = id; S.panel = id ? 'params' : (S.panel === 'params' ? null : S.panel); renderNodes(); renderUI(); renderSide(); tick(); }
+function select(id) {
+  if (S.cubeInfoNode && S.cubeInfoNode !== id) S.cubeInfoNode = null;
+  S.cubeInfoView = 'details';
+  S.sel = id; S.panel = id ? 'params' : (S.panel === 'params' ? null : S.panel);
+  renderNodes(); renderUI(); renderSide(); tick();
+}
 function deleteSel() {
   const id = S.sel; if (!id) return;
   S.nodes = S.nodes.filter(n => n.id !== id); S.edges = S.edges.filter(e => e.f !== id && e.t !== id);
@@ -438,7 +565,7 @@ function bindStage() {
     if (nd) { const n = node(nd.dataset.id); drag = { kind: 'node', n, sx: e.clientX, sy: e.clientY, ox: n.x, oy: n.y, moved: false }; return; }
     drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, ox: S.view.x, oy: S.view.y, moved: false }; stage.classList.add('panning');
   });
-  window.addEventListener('mousemove', e => {
+  winMove = e => {
     if (!drag || !$('#builder')) return;
     if (drag.kind === 'pan') { S.view.x = drag.ox + e.clientX - drag.sx; S.view.y = drag.oy + e.clientY - drag.sy; if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 3) drag.moved = true; applyView(); }
     if (drag.kind === 'node') {
@@ -446,8 +573,9 @@ function bindStage() {
       drag.n.x = drag.ox + dx; drag.n.y = drag.oy + dy; const el = $(`#fWorld [data-id="${drag.n.id}"]`); el.style.left = drag.n.x + 'px'; el.style.top = drag.n.y + 'px'; drawEdges();
     }
     if (drag.kind === 'link') { $$('.fport.hot').forEach(x => x.classList.remove('hot')); const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.fport'); if (t && t.dataset.d !== drag.d) t.classList.add('hot'); drawEdges({ a: drag.a, b: toWorld(e.clientX, e.clientY) }); }
-  });
-  window.addEventListener('mouseup', e => {
+  };
+  window.addEventListener('mousemove', winMove);
+  winUp = e => {
     if (!drag || !$('#builder')) { drag = null; return; }
     const d = drag; drag = null; stage.classList.remove('panning');
     if (d.kind === 'pan' && !d.moved && S.sel) { S.sel = null; if (S.panel === 'params') S.panel = null; renderNodes(); renderUI(); renderSide(); }
@@ -460,11 +588,14 @@ function bindStage() {
         connect(from, to);
       } else { drawEdges(); if (!t) toast('גררו את הקו עד לעיגול של שדה קלט בקובייה אחרת'); }
     }
-  });
-  stage.addEventListener('wheel', e => {
+  };
+  window.addEventListener('mouseup', winUp);
+  winWheel = e => {
+    if (!stage.contains(e.target)) return;
     e.preventDefault(); const v = S.view, r = stage.getBoundingClientRect(), k2 = Math.min(2, Math.max(.25, v.k * (e.deltaY < 0 ? 1.1 : .9)));
     const mx = e.clientX - r.left, my = e.clientY - r.top; v.x = mx - (mx - v.x) * k2 / v.k; v.y = my - (my - v.y) * k2 / v.k; v.k = k2; applyView(); requestAnimationFrame(() => drawEdges());
-  }, { passive: false });
+  };
+  window.addEventListener('wheel', winWheel, { passive: false });
   stage.addEventListener('dragover', e => e.preventDefault());
   stage.addEventListener('drop', e => { e.preventDefault(); const def = e.dataTransfer.getData('text/plain'); if (!DEFS[def]) return; const w = toWorld(e.clientX, e.clientY); addNode(def, w.x - 157, w.y - 40); });
 }
@@ -497,7 +628,8 @@ function bindGlobal() {
       case 'exit': if (S.finished || !S.nodes.length) close(S.finished); else (window.FA_CONFIRM || ((t, x, o, f) => f()))('לצאת מהקנבס?', 'תחזרו לשיעור באקדמיה. מה שבניתם בקנבס לא יישמר.', 'כן, לצאת', () => close(false)); break;
       case 'kobi': K.open = true; K.unread = false; renderKobi(); break;
       case 'query': S.mode = 'query'; renderUI(); renderSide(); requestAnimationFrame(() => drawEdges()); break;
-      case 'answer': S.mode = 'answer'; S.panel = null; renderUI(); renderSide(); break;
+      case 'answer': S.mode = 'answer'; S.panel = null; S.cubeInfoNode = null; S.cubeInfoView = 'details'; renderUI(); renderSide(); break;
+      case 'createGraph': openAnswerChartWizard(); break;
       case 'play': S.run.state === 'running' ? (S.run.state = 'pausing') : run(false); break;
       case 'restart': run(true); break;
       case 'step': run(false, true); break;
@@ -511,7 +643,11 @@ function bindGlobal() {
       case 'catalog': S.panel = S.panel === 'catalog' ? null : 'catalog'; renderUI(); renderSide(); break;
       case 'quick': say('⚡ <b>הרצה מהירה</b> מיועדת למוצרי מידע: מריצים מארז מוכן עם פרמטרים משלכם, בלי לגעת בקנבס. כאן, במארז שאתם בונים, מריצים עם ה-▶ באמצע הסרגל.'); K.open = true; renderKobi(); break;
       case 'closePanel': S.panel = null; renderUI(); renderSide(); break;
+      case 'closeCubeInfo': S.cubeInfoNode = null; S.cubeInfoView = 'details'; renderUI(); renderSide(); break;
+      case 'closeCubeDoc': S.cubeInfoView = 'details'; renderSide(); break;
+      case 'cubeInfo': { const n = node(S.sel); if (n && D(n).kind === 'cube') openCubeInformation(n); else { S.panel = 'params'; renderUI(); renderSide(); } break; }
       case 'params': S.panel = 'params'; renderUI(); renderSide(); break;
+      case 'openCubeDoc': { const n = node(S.cubeInfoNode) || node(S.sel); if (n) openCubeDocumentation(n); break; }
       case 'results': openResults(S.sel); break;
       case 'delNode': deleteSel(); break;
       case 'askKobi': K.open = true; renderKobi(); const i = $('#kIn'); if (i) { i.value = `איפה הקובייה של ${S.catQ || 'נתיבי הטיסות'}?`; i.focus(); } break;
@@ -535,12 +671,32 @@ function bindGlobal() {
 function nodeTool(k, n) {
   if (!n) return;
   if (k === 'shot') return toast('צילום הקובייה הועתק ללוח 📸');
-  if (k === 'info') return modal(`<div style="padding:22px;max-width:480px"><h3 style="margin:0 0 8px">${esc(titleOf(n))}</h3><p style="line-height:1.7;margin:0 0 10px">${esc(D(n).desc || '')}</p>
-    ${D(n).kind === 'cube' ? `<div style="color:#555;font-size:12.5px;line-height:1.8"><b>תיקייה:</b> ${D(n).folder}<br><b>קלט:</b> ${D(n).inputs.map(k => LABEL[k]).join(' · ')}<br><b>פלט:</b> ${D(n).outputs.map(k => LABEL[k]).join(' · ')}<br><b>רשומות במאגר:</b> ${D(n).rows().length.toLocaleString('he-IL')}</div>` : ''}</div>`);
+  if (k === 'info') {
+    const d = D(n);
+    if (d.kind === 'cube') return openCubeInformation(n);
+    return modal(`<div style="padding:22px;max-width:480px"><h3 style="margin:0 0 8px">${esc(titleOf(n))}</h3><p style="line-height:1.7;margin:0 0 10px">${esc(d.desc || '')}</p></div>`);
+  }
   if (k === 'code') {
     const q = { cube: D(n).name, alias: n.title, params: n.params, inputs: S.edges.filter(e => e.t === n.id).map(e => ({ field: e.tp, from: titleOf(node(e.f)), sourceField: e.fp })) };
     return modal(`<div style="padding:16px;width:min(560px,90vw)"><h3 style="margin:0 0 10px">השאילתה של הקובייה</h3><div class="fcode">${esc(JSON.stringify(q, null, 2))}</div></div>`);
   }
+}
+function openCubeInformation(n) {
+  if (D(n).kind !== 'cube') return;
+  S.cubeInfoNode = n.id;
+  S.cubeInfoView = 'details';
+  S.panel = 'params';
+  renderUI();
+  renderSide();
+}
+function openCubeDocumentation(n) {
+  const d = D(n);
+  if (d.kind !== 'cube') return;
+  S.cubeInfoNode = n.id;
+  S.cubeInfoView = 'documentation';
+  S.panel = 'params';
+  renderUI();
+  renderSide();
 }
 function toast(t) { $('.ftoast')?.remove(); const d = h(`<div class="ftoast">${t}</div>`); document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
 function modal(html, onClose) {
@@ -553,11 +709,21 @@ function modal(html, onClose) {
 function schedule() {
   const m = modal(`<div style="padding:20px;width:340px"><h3 style="margin:0 0 12px">תזמון הרצת המארז</h3><label style="font-weight:600">תדירות</label><select class="finp" id="sF"><option>יומית</option><option>שבועית</option><option>חודשית</option></select>
     <label style="font-weight:600;display:block;margin-top:10px">שעה</label><input class="finp" type="time" value="07:00" id="sH"><button class="fbtn-p" style="margin-top:14px;width:100%" id="sOk">שמירת תזמון</button></div>`);
-  $('#sOk', m).onclick = () => { const f = $('#sF', m).value, hr = $('#sH', m).value; m.remove(); toast(`⏰ המארז יורץ בכל ${f === 'יומית' ? 'יום' : f === 'שבועית' ? 'שבוע' : 'חודש'} ב-${hr}`); S.flags.sched = true; if (has(S, 'doc')) say(`מעולה! ⏰ עכשיו המסמך יופק אוטומטית בתדירות ${f} – והמפקד יקבל דוח עדכני בלי שאף אחד יצטרך לבנות אותו מחדש.`); };
+  $('#sOk', m).onclick = () => { const f = $('#sF', m).value, hr = $('#sH', m).value; m.remove(); toast(`⏰ המארז יורץ בכל ${f === 'יומית' ? 'יום' : f === 'שבועית' ? 'שבוע' : 'חודש'} ב-${hr}`); S.flags.sched = true;   if (has(S, 'doc')) say(`מעולה! ⏰ המסמך יופק אוטומטית בתדירות ${f} עם תוצאות עדכניות.`); };
 }
 
 /* ================= run ================= */
-function order() { const out = [], seen = new Set(); const visit = n => { if (seen.has(n.id)) return; seen.add(n.id); S.edges.filter(e => e.t === n.id).forEach(e => visit(node(e.f))); if (D(n).kind !== 'ent') out.push(n); }; S.nodes.forEach(visit); return out; }
+function order() {
+  const out = [], seen = new Set(), edgesByTarget = incomingEdges();
+  const visit = n => {
+    if (seen.has(n.id)) return;
+    seen.add(n.id);
+    (edgesByTarget.get(n.id) || []).forEach(e => visit(node(e.f)));
+    if (D(n).kind !== 'ent') out.push(n);
+  };
+  S.nodes.forEach(visit);
+  return out;
+}
 async function run(fromStart, stepOnly) {
   const r = S.run;
   if (r.state === 'running') return;
@@ -585,6 +751,8 @@ async function run(fromStart, stepOnly) {
 }
 function warnMissing(n) {
   if (n.def === 'join') say(!inEdge(n, 'c1') || !inEdge(n, 'c2') ? '🔗 ה-JOIN צריך <b>שתי</b> קוביות מחוברות – אחת לכל קלט.' : '🔑 ה-JOIN לא יודע לפי מה לחבר. לחצו עליו ובחרו <b>מפתח חיבור</b>.', [], 'warn');
+  if (n.def === 'union' && (!inEdge(n, 'c1') || !inEdge(n, 'c2'))) say('➕ UNION צריך שתי קוביות מחוברות – אחת לכל קלט.', [], 'warn');
+  if (n.def === 'group') say(inEdge(n, 'src') ? '📊 בחרו שדה לקיבוץ בחלון הפרמטרים.' : '📊 חברו מקור נתונים לכלי הקיבוץ, ואז בחרו שדה לספירה.', [], 'warn');
   if (n.def === 'compare') say(inEdge(n, 'src') ? '⚖️ "השוואת שדות" צריכה שני שדות ותנאי. לחצו עליה והגדירו.' : '⚖️ חברו ל"השוואת שדות" מקור נתונים (למשל את "כל תוצאות הקובייה" של ה-JOIN).', [], 'warn');
   if (n.def === 'doc') say('📄 קוביית המסמכים צריכה מקור נתונים – חברו אליה את תוצאות ההשוואה.', [], 'warn');
 }
@@ -614,7 +782,7 @@ function renderResults() {
   else if (S.resTab === 'data') body = `<div style="padding:10px 16px;flex:1;overflow:auto"><div class="fcode" style="max-height:none">${esc(JSON.stringify(all.slice(0, 15).map(r => Object.fromEntries(cols.map(k => [LABEL[k], r[k]]))), null, 2))}</div></div>`;
   else body = `<div style="padding:12px 16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start"><button class="fbtn-o" data-ra="csv">${ic('download', 14)} ייצוא התוצאות לקובץ CSV (אקסל)</button><button class="fbtn-o" data-ra="doc">📄 הוספת קוביית "הפקת מסמך" מחוברת לתוצאות</button><button class="fbtn-o" data-ra="ans">📊 הוספת הוויזואליזציות לתשובת המארז</button></div>`;
   c.innerHTML = `<div id="fRes" style="height:${H}px"><div class="rsplit"></div><button class="rtab" data-ra="close">כלל תוצאות הקובייה ${ic('chevD', 13)}</button>
-    <div class="rh">כלל תוצאות הקובייה "${esc(titleOf(n))}"</div><div class="rtabs2">${[['general', 'כללי'], ['table', 'טבלה'], ['data', 'דאטא'], ['fu', 'פעולות המשך']].map(([k, l]) => `<span class="t ${S.resTab === k ? 'on' : ''}" data-rt="${k}">${l}</span>`).join('')}</div><div class="rbody">${body}</div></div>
+    <div class="rh">כלל תוצאות הקובייה "${esc(titleOf(n))}"<button class="res-close" data-ra="close" aria-label="סגירת מסך התוצאות" title="סגירת מסך התוצאות">${ic('x', 15)}</button></div><div class="rtabs2">${[['general', 'כללי'], ['table', 'טבלה'], ['data', 'דאטא'], ['fu', 'פעולות המשך']].map(([k, l]) => `<span class="t ${S.resTab === k ? 'on' : ''}" data-rt="${k}">${l}</span>`).join('')}</div><div class="rbody">${body}</div></div>
     <div id="fViz" style="bottom:${H + 6}px"><div class="vh"><span style="font-weight:600">תוצאות הקובייה</span><span class="ftag">${esc(titleOf(n))}</span></div><div class="vh" style="padding-top:0"><button class="fplus" data-ra="addviz" data-tip="הוספת ויזואליזציה">+</button><button class="fbtn-o" data-ra="img">יצא כתמונה ${ic('download', 13)}</button><span style="color:#3fb8c0">${ic('palette', 16)}</span></div><div id="fVizCards"></div></div>`;
   renderVizCards();
   const res = $('#fRes');
@@ -669,6 +837,7 @@ function renderVizCards() {
   list.forEach((v, i) => drawViz($(`[data-vi="${i}"]`, box), rowsOf(n) || [], v));
 }
 function groupCount(rows, f) { const c = {}; rows.forEach(r => c[r[f]] = (c[r[f]] || 0) + 1); return Object.entries(c).sort((a, b) => b[1] - a[1]); }
+function chartGroups(rows, field) { return rows.length && rows.every(r => Number.isFinite(r.count)) ? rows.map(r => [r[field], r.count]) : groupCount(rows, field); }
 const PAL = ['#3fc1c9', '#7986cb', '#ffb74d', '#ef5350', '#81c784', '#ba68c8', '#4db6ac', '#ffd54f', '#90a4ae', '#f06292'];
 function barsSvg(ent, max = 12) { const e = ent.slice(0, max), mx = Math.max(1, ...e.map(x => x[1])); return `<div class="vbars">${e.map(([k, v]) => `<div class="br"><span title="${esc(k)}">${esc(k)}</span><i style="width:${Math.max(4, v / mx * 200)}px"></i><b>${v}</b></div>`).join('')}${ent.length > max ? `<div style="font-size:10.5px;color:#999">+ עוד ${ent.length - max} ערכים</div>` : ''}</div>`; }
 function pieSvg(ent) {
@@ -676,17 +845,51 @@ function pieSvg(ent) {
   const sl = e.map(([k, v], i) => { const a1 = a0 + v / tot * Math.PI * 2, L = a1 - a0 > Math.PI ? 1 : 0; const p = `M60 60 L${60 + 55 * Math.cos(a0)} ${60 + 55 * Math.sin(a0)} A55 55 0 ${L} 1 ${60 + 55 * Math.cos(a1)} ${60 + 55 * Math.sin(a1)}Z`; a0 = a1; return `<path d="${p}" fill="${PAL[i % 10]}" stroke="#fff"/>`; }).join('');
   return `<div style="display:flex;align-items:center;gap:12px;padding:8px 12px"><svg width="120" height="120" viewBox="0 0 120 120">${e.length === 1 ? `<circle cx="60" cy="60" r="55" fill="${PAL[0]}"/>` : sl}</svg><div style="font-size:11px;line-height:1.7">${e.map(([k, v], i) => `<div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PAL[i % 10]}"></span> ${esc(k)} – <b>${v}</b> (${Math.round(v / tot * 100)}%)</div>`).join('')}</div></div>`;
 }
-function drawViz(el, rows, v) {
-  if (v.type === 'bar') { el.style.overflow = 'auto'; el.innerHTML = barsSvg(groupCount(rows, v.field)); return; }
-  if (v.type === 'pie') { el.innerHTML = pieSvg(groupCount(rows, v.field)); return; }
-  if (!window.L) { el.innerHTML = '<div style="padding:20px;color:#999">המפה דורשת חיבור לאינטרנט 🌐</div>'; return; }
+function drawViz(el, rows, v, mapList = vizMaps) {
+  if (v.type === 'bar') { el.style.overflow = 'auto'; el.innerHTML = barsSvg(chartGroups(rows, v.field)); return; }
+  if (v.type === 'pie') { el.innerHTML = pieSvg(chartGroups(rows, v.field)); return; }
+  if (!window.L) { drawLocalFlightMap(el, rows); return; }
+  const L = window.L;
   const map = L.map(el, { zoomControl: false, attributionControl: false });
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 12 }).addTo(map);
-  vizMaps.push(map); drawFlightMap(map, rows);
+  mapList.push(map); drawFlightMap(map, rows, L);
   setTimeout(() => map.invalidateSize(), 60);
   el._map = map;
 }
-function drawFlightMap(map, rows) {
+function drawLocalFlightMap(el, rows) {
+  const codes = Object.keys(FL.AP), lats = codes.map(c => FL.AP[c][1]), lons = codes.map(c => FL.AP[c][2]);
+  const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLon = Math.min(...lons), maxLon = Math.max(...lons);
+  const point = c => {
+    const ap = FL.AP[c]; if (!ap) return null;
+    return { x: 40 + (ap[2] - minLon) / (maxLon - minLon) * 720, y: 30 + (maxLat - ap[1]) / (maxLat - minLat) * 360 };
+  };
+  const pairs = {}, counts = {}, airports = {};
+  rows.forEach(r => {
+    const o = FL.codeOf(r.origin || ''), p = FL.codeOf(r.planned || ''), a = FL.codeOf(r.actual || '');
+    if (FL.AP[o]) airports[o] = true;
+    if (FL.AP[p]) airports[p] = true;
+    if (FL.AP[a]) { counts[a] = (counts[a] || 0) + 1; airports[a] = true; }
+    if (FL.AP[o] && FL.AP[a]) { const k = `${o}>${a}>${FL.AP[p] ? p : ''}`; pairs[k] = (pairs[k] || 0) + 1; }
+  });
+  const line = (from, to, color, dash, width) => {
+    const a = point(from), b = point(to); if (!a || !b) return '';
+    return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${color}" stroke-width="${width}"${dash ? ' stroke-dasharray="5 5"' : ''} opacity=".8"/>`;
+  };
+  const routeLines = Object.entries(pairs).map(([k, count]) => {
+    const [o, a, p] = k.split('>');
+    return `${p && p !== a ? line(o, p, '#90a4ae', true, 1.5) : ''}${line(o, a, p && p !== a ? '#ef5350' : '#3fb8c0', false, 1.5 + Math.min(5, count))}`;
+  }).join('');
+  const grid = Array.from({ length: 5 }, (_, i) => {
+    const x = 40 + i * 180, y = 30 + i * 90;
+    return `<path d="M${x} 30V390M40 ${y}H760" stroke="#dce6e8" stroke-width="1"/>`;
+  }).join('');
+  const markers = Object.keys(airports).map(c => {
+    const p = point(c), count = counts[c] || 0;
+    return `<g><title>${esc(FL.AP[c][0])} (${c})${count ? ` – ${count} נחיתות` : ''}</title><circle cx="${p.x}" cy="${p.y}" r="${4 + Math.min(8, Math.sqrt(count) * 2)}" fill="#ffc800" stroke="#1f2340" stroke-width="1"/><text x="${p.x + 7}" y="${p.y - 6}" font-size="10" fill="#1f2340">${esc(c)}</text></g>`;
+  }).join('');
+  el._map = null;
+  el.innerHTML = `<svg viewBox="0 0 800 420" role="img" aria-label="מפת טיסות לפי קואורדינטות" style="width:100%;height:100%;min-height:220px;background:#f6fafb"><rect x="0" y="0" width="800" height="420" fill="#f6fafb"/>${grid}${routeLines}${markers}</svg>`;
+}
+function drawFlightMap(map, rows, L) {
   const g = L.featureGroup().addTo(map), pairs = {}, cnt = {};
   rows.forEach(r => {
     const o = FL.codeOf(r.origin || ''), p = FL.codeOf(r.planned || ''), a = FL.codeOf(r.actual || '');
@@ -707,13 +910,55 @@ function focusMap(r) {
   if (!r) return;
   const el = $('#fVizCards .wb'); const map = el?._map; if (!map) return;
   const o = FL.codeOf(r.origin || ''), a = FL.codeOf(r.actual || ''); if (!o || !a) return;
-  map.flyToBounds(L.latLngBounds([[FL.AP[o][1], FL.AP[o][2]], [FL.AP[a][1], FL.AP[a][2]]]), { padding: [30, 30], duration: .8 });
+  map.flyToBounds(window.L.latLngBounds([[FL.AP[o][1], FL.AP[o][2]], [FL.AP[a][1], FL.AP[a][2]]]), { padding: [30, 30], duration: .8 });
 }
 function renderAnswer() {
   let a = $('#fAns'); if (!a) { a = h('<div id="fAns"></div>'); $('#fMain').appendChild(a); }
-  a.innerHTML = S.answer.length ? `<div class="adash">${S.answer.map((v, i) => `<div class="acard"><div style="padding:8px 12px;font-weight:600">${esc(titleOf(node(v.node) || { def: 'doc', params: {} }))} | ${v.type === 'map' ? 'מפת טיסות' : 'לפי ' + LABEL[v.field]}</div><div class="wb" style="flex:1;position:relative" data-ai="${i}"></div></div>`).join('')}</div>`
-    : `<div style="text-align:center;color:#888;padding-top:80px;line-height:1.8">${MASCOT('think', 90)}<br>עדיין אין תשובה למארז.<br>במסך התוצאות הוסיפו ויזואליזציה ולחצו "+ לתשובה".</div>`;
-  S.answer.forEach((v, i) => { const n = node(v.node); if (n) drawViz($(`[data-ai="${i}"]`, a), rowsOf(n) || [], v); });
+  a._maps?.forEach(m => m.remove());
+  a._maps = [];
+  a.innerHTML = S.answer.length ? `<div class="adash">${S.answer.map((v, i) => `<div class="acard"><div style="padding:8px 12px;font-weight:600;display:flex;align-items:center;gap:8px"><span style="flex:1">${esc(titleOf(node(v.node) || { def: 'doc', params: {} }))} | ${v.type === 'map' ? 'מפת טיסות' : 'לפי ' + (LABEL[v.field] || v.field)}</span><button class="fbtn-o" data-answer-remove="${i}" aria-label="הסרת גרף" title="הסרת גרף">✕</button></div><div class="wb" style="flex:1;position:relative" data-ai="${i}"></div></div>`).join('')}</div>`
+    : `<div style="text-align:center;color:#888;padding-top:80px;line-height:1.8">${MASCOT('think', 90)}<br>עדיין אין גרפים בתשובה.<br>לחצו על הכפתור הירוק <b>„צור גרף”</b> כדי לבחור קובייה וסוג גרף.</div>`;
+  S.answer.forEach((v, i) => {
+    const n = node(v.node), el = $(`[data-ai="${i}"]`, a);
+    if (n && el) drawViz(el, rowsOf(n) || [], v, a._maps);
+  });
+  a.onclick = e => {
+    const remove = e.target.closest('[data-answer-remove]');
+    if (!remove) return;
+    S.answer.splice(+remove.dataset.answerRemove, 1);
+    renderAnswer();
+  };
+}
+function openAnswerChartWizard() {
+  const cubes = S.nodes.filter(n => D(n).kind !== 'ent' && colsOf(n).length && rowsOf(n) !== null);
+  if (!cubes.length) { toast('הוסיפו קובייה והריצו את המארז כדי ליצור גרף'); return; }
+  const m = modal(`<div style="padding:22px;width:min(420px,85vw)"><h3 style="margin:0 0 8px">יצירת גרף</h3><p style="color:#666;line-height:1.6;margin:0 0 14px">בחרו את הקובייה שממנה תרצו להציג נתונים.</p>
+    <label style="font-weight:600">קובייה</label><select class="finp" id="answerCube">${cubes.map(n => `<option value="${esc(n.id)}">${esc(titleOf(n))}</option>`).join('')}</select>
+    <button class="fbtn-p" id="answerNext" style="width:100%;margin-top:16px">המשך ליצירת דשבורד</button></div>`);
+  $('#answerNext', m).onclick = () => {
+    const n = node($('#answerCube', m).value);
+    if (!n) { toast('לא נמצאה הקובייה שנבחרה'); return; }
+    m.remove();
+    openDashboardWizard(n);
+  };
+}
+function openDashboardWizard(n) {
+  const cols = colsOf(n), hasAir = cols.includes('actual') || cols.includes('planned');
+  if (!cols.length) { toast('לקובייה שנבחרה אין שדות להצגה בגרף'); return; }
+  const m = modal(`<div style="padding:22px;width:min(440px,85vw)"><h3 style="margin:0 0 8px">יצירת דשבורד</h3><p style="color:#666;line-height:1.6;margin:0 0 14px">${esc(titleOf(n))} · בחרו סוג גרף ושדה לקיבוץ.</p>
+    <label style="font-weight:600">סוג גרף</label><select class="finp" id="answerType"><option value="bar">עמודות</option><option value="pie">פאי</option>${hasAir ? '<option value="map">מפת טיסות</option>' : ''}</select>
+    <div id="answerFieldWrap"><label style="font-weight:600">הצגת נתונים לפי</label><select class="finp" id="answerField">${cols.map(k => `<option value="${esc(k)}">${esc(LABEL[k] || k)}</option>`).join('')}</select></div>
+    <button class="fbtn-p" id="answerSave" style="width:100%;margin-top:16px;background:#58cc02">שמירה והוספה לתשובה</button></div>`);
+  const type = $('#answerType', m), fieldWrap = $('#answerFieldWrap', m);
+  type.onchange = () => fieldWrap.classList.toggle('hidden', type.value === 'map');
+  $('#answerSave', m).onclick = () => {
+    const chartType = type.value, field = $('#answerField', m).value;
+    if (chartType !== 'map' && !cols.includes(field)) { toast('בחרו שדה להצגה בגרף'); return; }
+    S.answer.push({ node: n.id, type: chartType, field });
+    m.remove();
+    renderAnswer();
+    toast('הגרף נוסף לתשובה 📊');
+  };
 }
 
 /* ================= document ================= */
@@ -723,17 +968,20 @@ function docModel(n) {
   const byActual = isFl ? groupCount(rows, 'actual') : [], byPlanned = isFl ? groupCount(rows, 'planned') : [];
   const byDay = isFl ? groupCount(rows, cols.includes('ldate') ? 'ldate' : 'sched') : [];
   const chartBy = p.chart || (cols.includes('actual') ? 'actual' : cols[0]);
-  return { rows, cols, p, total, isFl, byActual, byPlanned, byDay, chartBy, chart: groupCount(rows, chartBy) };
+  return { rows, cols, p, total, isFl, byActual, byPlanned, byDay, chartBy, chart: chartGroups(rows, chartBy) };
 }
 function docHtml(n) {
   const m = docModel(n), p = m.p, d = new Date().toLocaleDateString('he-IL');
   const tcols = m.isFl ? ['flight', 'airline', 'origin', 'planned', 'actual', 'landed'].filter(k => m.cols.includes(k)) : m.cols.slice(0, 6);
   const top = m.byActual.slice(0, 3).map(([k, v]) => `${k} (${v})`).join(', ');
   const peak = m.byDay.slice(0, 2);
+  const background = m.isFl
+    ? `במסגרת המעקב אחר תעבורה אווירית אזרחית נבחנו <b>${m.total.toLocaleString('he-IL')}</b> טיסות שתוכננו במהלך חודש מרץ 2026. מטרת הבדיקה: לזהות טיסות שנחתו ביעד שונה מהיעד שאליו תוכננו להגיע (הסטות).`
+    : `המסמך מסכם את תוצאות המארז "${esc(M.pkg)}" וכולל ${m.rows.length.toLocaleString('he-IL')} רשומות.`;
   return `<div class="docpage"><div class="cls">${esc(p.cls)}</div>
     <div class="meta"><div>אל: <b>${esc(p.to)}</b><br>מאת: FLOW – הופק אוטומטית מהמארז "${esc(M.pkg)}"</div><div style="text-align:left">${d}</div></div>
     <h1>הנדון: ${esc(p.title)}</h1>
-    <h2>1. רקע</h2><p>${m.isFl ? `במסגרת המעקב אחר תעבורת הטיסות נבחנו <b>${m.total.toLocaleString('he-IL')}</b> טיסות שתוכננו במהלך חודש מרץ 2026. מטרת הבדיקה: לזהות טיסות שנחתו ביעד שונה מהיעד שאליו תוכננו להגיע (הסטות).` : `המסמך מסכם את תוצאות המארז "${esc(M.pkg)}".`} הנתונים הוצלבו בין תוכניות הטיסה (נתיבי טיסות) לבין הנחיתות שנקלטו בפועל במכ"ם האזרחי.</p>
+    <h2>1. רקע</h2><p>${background}</p>
     <h2>2. ממצאים עיקריים</h2><ul>
       <li>זוהו <b>${m.rows.length.toLocaleString('he-IL')}</b> ${m.isFl ? `טיסות שהוסטו – <b>${(m.rows.length / m.total * 100).toFixed(1)}%</b> מכלל הטיסות` : 'רשומות'}.</li>
       ${m.isFl && top ? `<li>השדות שקלטו הכי הרבה טיסות מוסטות: ${esc(top)}.</li>` : ''}
@@ -744,7 +992,7 @@ function docHtml(n) {
     <h2>3. פירוט ${m.isFl ? 'הטיסות' : 'הרשומות'}</h2>
     <table><tr><th>#</th>${tcols.map(k => `<th>${LABEL[k]}</th>`).join('')}</tr>${m.rows.slice(0, 30).map((r, i) => `<tr><td>${i + 1}</td>${tcols.map(k => `<td>${esc(r[k])}</td>`).join('')}</tr>`).join('')}</table>
     ${m.rows.length > 30 ? `<p style="font-size:13px">ועוד ${m.rows.length - 30} רשומות – מצורפות בקובץ הנתונים.</p>` : ''}
-    <h2>4. המלצות</h2><ol>${m.isFl ? `<li>לבחון היערכות קרקעית (צוותים, חניה, הסעות) בשדות החלופיים ${esc(m.byActual.slice(0, 2).map(x => x[0]).join(' ו-'))} בימי מזג אוויר סוער.</li><li>לתחקר את ימי השיא ולבחון התרעה מוקדמת לחברות התעופה.</li>` : ''}<li>לתזמן את המארז לריצה יומית, כך שהמסמך יופק ויישלח אוטומטית.</li></ol>
+    <h2>4. המלצות</h2><ol>${m.isFl ? `<li>לבחון היערכות קרקעית (צוותים, חניה, הסעות) בשדות החלופיים ${esc(m.byActual.slice(0, 2).map(x => x[0]).join(' ו-'))} בימי מזג אוויר סוער.</li><li>לתחקר את ימי השיא ולבחון התרעה מוקדמת לחברות התעופה.</li>` : ''}<li>לתזמן את המארז לריצה קבועה כדי שהתוצאות יהיו מעודכנות.</li></ol>
     <div class="sig">בברכה,<br><b>FLOW</b> · מסמך שהופק אוטומטית בקוביית "הפקת מסמך"</div><div class="cls" style="margin-top:30px">${esc(p.cls)}</div></div>`;
 }
 function openDoc(n) {
@@ -773,10 +1021,15 @@ function renderKobi() {
 }
 function suggestions() {
   const s = [];
+  if (S.mission === 'sandbox') {
+    if (S.scenario === 'hospital-districts') return ['איך מחברים בתי חולים לערים?', 'איך מקבצים בתי חולים לפי מחוז?', 'איך בודקים שמספר הרשומות הגיוני?'];
+    s.push('מה ההבדל בין JOIN ל-UNION?', 'איך עובדת ישות גיאוגרפית?', 'איך בודקים אם מספר הרשומות הגיוני?');
+    return s;
+  }
   if (S.mission === 'final' && has(S, 'landings') && !S.flags.asked) s.push('איפה הקובייה של נתיבי הטיסות?');
   if (curStep() < M.steps.length) s.push('מה עושים עכשיו?');
   if (has(S, 'join') && S.mission === 'final' && has(S, 'join').params.key !== 'fid') s.push('לפי מה לחבר את ה-JOIN?');
-  if (S.mission === 'final' && S.flags.reqDone && !has(S, 'compare')) s.push('איך משווים בין שני שדות?');
+  if (S.mission === 'final' && S.flags.sampleRoutesUnlocked && !has(S, 'compare')) s.push('איך משווים בין שני שדות?');
   if (!s.length) s.push('מה זה JOIN?');
   return s.slice(0, 3);
 }
@@ -799,13 +1052,18 @@ function kobiAction(a, el) {
 }
 function answer(q) {
   const t = q.replace(/[?!.,]/g, '');
+  if (/בית חולים|בתי חולים|בריאות/.test(t)) return say('🏥 בארגז החול יש מאגר בתי חולים עם נתוני דוגמה מקומיים בלבד. חברו אותו ל"ערים בישראל" לפי עיר, ואז קבצו לפי מחוז כדי להשוות את פיזור המוסדות.');
+  if (/union|איחוד/.test(t) || (/הבדל/.test(t) && /join/.test(t))) return say('🔗 <b>JOIN</b> מתאים רשומות משתי קוביות לפי מפתח משותף ומחזיר רק התאמות, עם העמודות משני הצדדים. ➕ <b>UNION</b> מצרף את הרשומות של שתי קוביות בעלות מבנה דומה לרשימה אחת ומסיר רשומות זהות. JOIN מוסיף עמודות לרשומה; UNION מוסיף רשומות לרשימה.');
+  if (/אזור|גיאוגר|פוליגון|רמת הגולן/.test(t)) return say('🗺️ ישות <b>אזור גיאוגרפי (פוליגון)</b> היא ערך נבחר, למשל "צפון" או "רמת הגולן". חברו את הפלט שלה לקלט "פוליגון / אזור" בקוביית "ערים בישראל"; הקובייה תחזיר רק יישובים ששייכים לאזור שנבחר.');
+  if (/תג ירוק|מספר רשומות|מספר הרשומות|ספירה|הגיוני/.test(t)) return say('🔢 התג הירוק מציג את סך הרשומות. השוו אותו למספר הכולל שמופיע בתחתית מסך התוצאות, ולא רק לשורות שמוצגות כרגע; אם סיננתם את הטבלה, בדקו גם את הכיתוב "מסונן מתוך". סינון אמור להקטין או להשאיר את הכמות; JOIN לפי שדה לא ייחודי עלול להכפיל שורות; UNION מסיר כפילויות; וקיבוץ מציג שורה לכל קבוצה, עם מספר הרשומות בעמודת הספירה.');
+  if (S.mission === 'sandbox' && /מה עושים|עכשיו|תקוע|עזרה|רמז/.test(t)) return say('🧪 בחרו תרחיש בכרטיסים שבמסך ארגז החול, או הוסיפו קוביות מהקטלוג ונסו שאלה משלכם. אחרי חיבור הכלים לחצו ▶, בדקו את התגים הירוקים ופתחו "מסך התוצאות".');
   const missing = /נתיב|תוכנ|מתוכנ|יעד|מסלול|תכנון/.test(t) || (/איפה|אין|חסר|לא מוצא|לא מצא/.test(t) && /קובי|קוביי|טיס/.test(t));
   if (S.mission === 'final' && missing && !S.unlocked.routes) {
     S.flags.asked = true;
-    say('שאלה מצוינת! 🕵️ חיפשתי בכל הקטלוג – <b>אין ב-FLOW קובייה עם תוכניות הטיסה</b> (היעד המתוכנן). המידע קיים אצל ספק המידע, אבל עוד לא הונגש כקובייה.<br><br>וזה בדיוק הרגע שבו <b>אתם</b> הופכים את FLOW לטובה יותר 💪', [['איך מבקשים קובייה חדשה? 🚀', 'req']]);
+    say('שאלה מצוינת! 🕵️ אין כרגע במארז קובייה עם נתיבי הטיסה. במערכת האמיתית אפשר להגיש דרישה דרך פורום "הכותל". בתרגיל נמשיך עם קוביית דוגמה מקומית, בלי להציג אותה כתוצאה של הגשה.', [['פתיחת הכותל / הכנת דרישה', 'req']]);
     return tick();
   }
-  if (S.mission === 'final' && missing && S.unlocked.routes) return say('הקובייה "נתיבי טיסות" כבר בקטלוג ← מאגרים ← רשות שדות התעופה (עם תגית "חדש!") 🎉', [['👀 הראה לי', 'show']]);
+  if (S.mission === 'final' && missing && S.unlocked.routes) return say('קוביית הדוגמה "נתיבי טיסות" זמינה בקטלוג ← מאגרים ← רשות שדות התעופה. היא מקומית לתרגול, ולא נוספה בעקבות הגשה לכותל.', [['👀 הראה לי', 'show']]);
   if (/מה עושים|עכשיו|תקוע|עזרה|רמז|הבא/.test(t)) {
     const st = M.steps[curStep()];
     if (!st) { if (M.quiz?.length && S.quizI < M.quiz.length) { say('כל הצעדים הושלמו ✅ נשארה רק השאלה:'); return askQuiz(); } return say('סיימתם הכל! 🎉 לחצו על "🎓 סיום המשימה" כדי לחזור לשיעור.', [['🎓 סיום המשימה', 'finish']]); }
@@ -814,13 +1072,13 @@ function answer(q) {
   }
   if (/מפתח|לפי מה|מזהה|join|ג'וין|ג׳וין|חיבור|לחבר/i.test(t) && S.mission === 'final') return say('🔑 מפתח טוב חייב להיות <b>ייחודי</b>. "מספר טיסה" (למשל LY315) חוזר <b>כל יום</b> – אם תחברו לפיו, כל טיסה תתחבר ל-30 טיסות אחרות! לכן יש שדה <b>"מזהה טיסה"</b> (LY315-1403) = מספר טיסה + תאריך.');
   if (/join|ג'וין|ג׳וין|מיזוג/i.test(t)) return say('🔗 <b>JOIN</b> מחבר שתי קוביות לפי שדה משותף ומחזיר רק רשומות שנמצאות בשני הצדדים – עם העמודות של שניהם. נמצא ב"כלי עזר".');
-  if (/השווא|שונה|שווה|להשוות/.test(t)) return say('⚖️ <b>השוואת שדות</b> (בכלי עזר) בודקת בכל שורה שני שדות – ומשאירה רק שורות שבהן הם <b>שונים</b> (או שווים). מושלם כדי למצוא טיסה שהיעד המתוכנן שלה ≠ שדה הנחיתה בפועל.');
+  if (/השווא|שונה|שווה|להשוות/.test(t)) return say('⚖️ <b>השוואת שדות</b> (בכלי עזר) בודקת שני שדות באותה שורה ומשאירה רק שורות שעומדות בתנאי (שונה או שווה). למשל, אפשר להשוות יעד מתוכנן לנחיתה בפועל או להשוות מאפיינים של כל מאגר אחר.');
   if (/מסמך|דוח|דו"ח/.test(t)) return say('📄 <b>הפקת מסמך</b> נמצאת ב"טיפולי המשך". מחברים אליה תוצאות, מריצים – ומקבלים מסמך עם רקע, ממצאים, גרף, פירוט והמלצות. ואם תתזמנו את המארז – המסמך יופק לבד כל יום ⏰', [['⏰ לתזמון המארז', 'sched']]);
-  if (/גרף|מפה|ויזואל|תרשים/.test(t)) return say('📊 בחרו קובייה ← <b>מסך התוצאות</b> ← כפתור <b>+</b> למעלה משמאל. אפשר עמודות, עוגה, ובטיסות גם <b>מפת טיסות</b> 🗺️');
+  if (/גרף|מפה|ויזואל|תרשים/.test(t)) return say('📊 בחרו קובייה ← <b>מסך התוצאות</b> ← כפתור <b>+</b> למעלה משמאל. אפשר ליצור גרף עמודות או עוגה מכל מאגר; מפת טיסות זמינה כשיש נתוני טיסות.');
   if (/הרצ|להריץ|ריצה/.test(t)) return say('▶ הכפתור הגדול באמצע הסרגל העליון מריץ את כל המארז לפי הסדר. ⏭ מריץ קובייה אחת, ↻ מתחיל מההתחלה.');
-  if (/דריש|עידו|בית תוכנה|בתי תוכנה/.test(t)) return say('🚀 דרישה היא הדרך להוסיף ל-FLOW מידע חדש. עידו מרכז את הדרישות ועובד מול בתי התוכנה – אבל הכל מתחיל מכם.', [['למסך הדרישות', 'req']]);
+  if (/דריש|הכותל|בית תוכנה|בתי תוכנה/.test(t)) return say('🚀 בפורום משתמשי FLOW "הכותל" אפשר לפרסם צורך ולהגיש דרישה לקובייה. הלומדה יכולה לפתוח את הפורום, אבל אינה שולחת את הבקשה או מקבלת עדכוני סטטוס.', [['למעבר לכותל', 'req']]);
   if (/תודה|אחלה|מגניב|יפה/.test(t)) return say('בכיף! 😄 אני כאן.');
-  say('הממ, לא בטוח שהבנתי 🤔 נסו לשאול על: JOIN, מפתח חיבור, השוואת שדות, גרפים, מסמכים – או "מה עושים עכשיו?"');
+  say('הממ, לא בטוח שהבנתי 🤔 נסו לשאול על: JOIN, UNION, קיבוץ, אזורים גיאוגרפיים, בתי חולים, גרפים ומסמכים – או "מה עושים עכשיו?"');
 }
 function showMe() {
   const st = M.steps[curStep()]; if (!st) return;
@@ -844,7 +1102,7 @@ function tick() {
   const j = has(S, 'join');
   if (j && j.params.key === 'flight' && ranOk(j) && !S.flags.warnFlight) { S.flags.warnFlight = true; say(`😱 שימו לב: ה-JOIN החזיר <b>${j.count.toLocaleString('he-IL')}</b> שורות – הרבה יותר מ-${LAND.length.toLocaleString('he-IL')} טיסות! זה כי "מספר טיסה" חוזר כל יום, וכל טיסה התחברה לטיסות של ימים אחרים. נסו מפתח ייחודי יותר…`, [], 'warn'); }
   const c = has(S, 'compare');
-  if (c && c.params.op === 'eq' && ranOk(c) && !S.flags.warnEq) { S.flags.warnEq = true; say('🤔 "שווה ל" מחזיר את הטיסות שנחתו <b>בדיוק</b> איפה שתוכננו – ההפך ממה שאנחנו מחפשים.', [], 'warn'); }
+  if (S.mission === 'final' && c && c.params.op === 'eq' && ranOk(c) && !S.flags.warnEq) { S.flags.warnEq = true; say('🤔 "שווה ל" מחזיר את הטיסות שנחתו <b>בדיוק</b> איפה שתוכננו – ההפך ממה שאנחנו מחפשים.', [], 'warn'); }
   if (c && c.params.a && c.params.a === c.params.b && !S.flags.warnSame) { S.flags.warnSame = true; say('🙃 השוויתם שדה לעצמו – זה תמיד יהיה שווה. בחרו שני שדות שונים.', [], 'warn'); }
   if (S.mission === 'first' && has(S, 'welfare')?.params.city && has(S, 'welfare').params.city !== 'חיפה' && !S.flags.wc) { S.flags.wc = true; say('השאלה היא על <b>חיפה</b> 🙂', [], 'warn'); }
   renderKobi();
@@ -863,7 +1121,7 @@ function startQuiz() {
   if (S.mission === 'final') {
     M.quiz = buildFinalQuiz();
     const c = has(S, 'compare'), rows = rowsOf(c) || [], top = groupCount(rows, 'actual'), day = groupCount(rows, 'ldate');
-    M.value = `🏆 <b>יצרתם ערך אמיתי!</b><br>מתוך ${LAND.length.toLocaleString('he-IL')} טיסות זיהיתם <b>${rows.length}</b> הסטות. ${esc(top[0][0])} קלט הכי הרבה, והשיא היה ב-${esc(day[0][0])} וב-${esc(day[1][0])} – כנראה סערה.<br><br>ומה שהכי חשוב: כשהמידע היה חסר – <b>העליתם דרישה</b> וקובייה חדשה נוספה ל-FLOW, לטובת כל המשתמשים. 💪`;
+    M.value = `🏆 <b>יצרתם ערך אמיתי!</b><br>מתוך ${LAND.length.toLocaleString('he-IL')} טיסות זיהיתם <b>${rows.length}</b> הסטות. ${esc(top[0][0])} קלט הכי הרבה, והשיא היה ב-${esc(day[0][0])} וב-${esc(day[1][0])} – כנראה סערה.<br><br>כשהמידע חסר, אפשר להגיש דרישה דרך פורום "הכותל". הקובייה שבה השתמשתם כאן היא דוגמה מקומית בלבד ואינה תוצאה של הגשה או פיתוח.`;
   }
   S.quizI = 0;
   say('🎉 כל הצעדים הושלמו! עכשיו בואו נוודא שהבנתם את התשובה:');
@@ -880,102 +1138,48 @@ function quizAnswer(qi, i, el) {
 }
 
 /* ================= requirement screen ================= */
-function idoSvg(s = 140) {
-  return `<svg width="${s}" height="${s}" viewBox="0 0 140 140"><circle cx="70" cy="70" r="68" fill="#e3f4f5"/><path d="M28 132c4-28 20-40 42-40s38 12 42 40z" fill="#1f2340"/><path d="M58 92h24l-12 14z" fill="#fff"/><rect x="60" y="78" width="20" height="16" fill="#f2c39b"/>
-    <circle cx="70" cy="58" r="26" fill="#f6cfaa"/><path d="M44 54c0-18 12-28 27-28 16 0 26 10 26 25-6-8-18-10-28-12-8 6-16 10-25 15z" fill="#3b2a20"/><circle cx="61" cy="60" r="3" fill="#2b2f3a"/><circle cx="80" cy="60" r="3" fill="#2b2f3a"/><path d="M62 71q8 7 16 0" stroke="#b5483a" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <rect x="55" y="54" width="12" height="10" rx="3" fill="none" stroke="#2b2f3a" stroke-width="2"/><rect x="74" y="54" width="12" height="10" rx="3" fill="none" stroke="#2b2f3a" stroke-width="2"/><path d="M67 58h7" stroke="#2b2f3a" stroke-width="2"/>
-    <rect x="86" y="104" width="34" height="22" rx="3" fill="#5fd0d6"/><text x="103" y="119" font-size="9" font-weight="900" text-anchor="middle" fill="#1f2340" font-family="Rubik">FLOW</text></svg>`;
-}
 function openRequirement() {
   if ($('#freq')) return;
   const el = h(`<div id="freq"><div class="rq-in">
     <button class="fbtn-o" style="float:left" data-rq="back">✕ חזרה לקנבס</button>
-    <div class="rq-hero" style="clear:both;margin-top:10px">${MASCOT('think', 120)}<div><h1>איך מעלים דרישה והופכים את FLOW לטובה יותר</h1><p>חסר לכם מידע? זה לא באג – זו הזדמנות. כל קובייה בקטלוג נולדה כי מישהו, בדיוק כמוכם, ידע לשאול את השאלה הנכונה.</p></div></div>
+    <div class="rq-hero" style="clear:both;margin-top:10px">${MASCOT('think', 120)}<div><h1>מגישים דרישה בכותל</h1><p>הכותל הוא פורום משתמשי FLOW. שם אפשר לפרסם צורך בקובייה, לשתף את השאלה ולבדוק אם משתמשים נוספים זקוקים לאותו מידע.</p></div></div>
 
-    <div class="rq-sec"><h2>👋 תכירו את עידו</h2><div class="rq-ido">${idoSvg(150)}<div><div style="font-size:20px;font-weight:800">עידו – מרכז הדרישות של FLOW</div>
-      <ul><li>מקבל את כל הדרישות מהמשתמשים ומתעדף אותן לפי הערך המבצעי.</li><li>מתרגם את השאלה המבצעית שלכם לאפיון טכני: איזה מקור, אילו שדות, באיזו תדירות.</li><li>עובד צמוד עם <b>בתי התוכנה</b> וספקי המידע כדי לוודא שהמידע באמת יונגש.</li><li>מלווה את הדרישה עד שהקובייה מופיעה בקטלוג – וחוזר אליכם לבדיקה.</li></ul></div></div></div>
+    <div class="rq-sec"><div class="rq-vip"><span style="font-size:54px">🧱</span><div><h2 style="margin:0 0 6px">לפני שפותחים בקשה</h2><ul style="margin:0;line-height:1.8"><li>נסחו מה השאלה או ההחלטה שתרצו לקדם.</li><li>ציינו איזה מידע חסר ואילו שדות נחוצים.</li><li>הוסיפו תדירות עדכון ומי ישתמש בתוצאה.</li><li>בדקו אם כבר קיימת בקטלוג קובייה שעונה על הצורך.</li></ul></div></div></div>
 
-    <div class="rq-sec"><h2>🔄 המסע של דרישה</h2><div class="pipe" id="rqPipe"><div class="track"><i></i></div><span class="env" id="rqEnv">✉️</span>
-      <div class="stations">${[['🧑‍✈️', 'אתם', 'מזהים צורך ומנסחים שאלה מבצעית'], ['🧑‍💼', 'עידו', 'מתעדף ומתרגם לאפיון'], ['🏢', 'בית התוכנה', 'מפתח את החיבור למקור'], ['🗄️', 'ספק המידע', 'חושף את המידע דרך API'], ['🧊', 'קובייה חדשה', 'בקטלוג – לכל המשתמשים']].map(([i, b, s], k) => `<div class="st" data-st="${k}"><div class="ic">${i}</div><b>${b}</b><small>${s}</small></div>`).join('')}</div>
-      <div class="pcap" id="rqCap">לחצו "▶ הפעלה" כדי לראות את המסע</div><div style="text-align:center;margin-top:8px"><button class="fbtn-p" data-rq="demo">▶ הפעלה</button></div></div></div>
+    <div class="rq-sec"><h2>✍️ דוגמה לניסוח ממוקד</h2><div class="cmp"><div class="bad"><b>❌ כללי מדי:</b><br>"צריך מידע על טיסות"<br><small>לא ברור מה השאלה, אילו שדות נחוצים ולמה.</small></div>
+      <div class="good"><b>✅ ממוקד:</b><br>"אני צריך לזהות טיסות שנחתו ביעד שונה מהמתוכנן. חסרים לי מזהה טיסה, יעד מתוכנן ושדה מוצא; המידע נדרש מדי יום כדי להפיק דוח הסטות."</div></div></div>
 
-    <div class="rq-sec"><div class="rq-vip"><span style="font-size:60px">⭐</span><div><h2 style="margin:0 0 6px">אתם הגורם הכי חשוב בתהליך</h2><p style="margin:0;line-height:1.7">עידו ובתי התוכנה יודעים לבנות – אבל רק <b>אתם</b> יודעים מה באמת צריך. מי שמכיר את השאלה המבצעית לעומק ויודע להסביר אותה טוב, הוא זה שקובע אם הקובייה תהיה שימושית. דרישה טובה = קובייה טובה.</p></div></div></div>
+    <div class="rq-sec" style="text-align:center"><a class="fbtn-p" href="${esc(WALL_URL)}" target="_blank" rel="noopener noreferrer" data-rq="wall" style="display:inline-flex;align-items:center;gap:8px;padding:12px 20px;font-size:15px;text-decoration:none">מעבר למערכת הכותל ↗</a>
+      <p class="hint" style="margin-top:12px">הקישור נפתח בלשונית חדשה. הלומדה אינה שולחת את הדרישה או מקבלת עדכוני סטטוס מהכותל.</p></div>
 
-    <div class="rq-sec"><h2>✍️ דרישה טובה מול דרישה חלשה</h2><div class="cmp"><div class="bad"><b>❌ חלשה:</b><br>"צריך מידע על טיסות"<br><small>לא ברור מה השאלה, אילו שדות, ולמה.</small></div>
-      <div class="good"><b>✅ טובה:</b><br>"אני צריך לזהות טיסות שנחתו ביעד שונה מהמתוכנן. חסרות לי תוכניות הטיסה: מזהה טיסה, יעד מתוכנן ושדה מוצא, מתעדכן יומית – כדי להפיק דוח הסטות למפקד."</div></div></div>
-
-    <div class="rq-sec"><h2>🚀 העלו את הדרישה שלכם</h2><div class="rq-form"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#e3f4f5;border-radius:12px;padding:10px 12px;margin-bottom:6px"><span style="flex:1;font-size:13.5px">רוצים לראות קודם איך נראית דרישה טובה? 👇</span><button class="fbtn-o" data-rq="example">✨ מלאו לי דרישה לדוגמה</button></div>
-      <label>שם הדרישה</label><input id="rqName" placeholder="למשל: קובייה של תוכניות טיסה">
-      <label>השאלה המבצעית – מה אתם מנסים לפתור?</label><textarea id="rqQ" placeholder="תארו את השאלה כמו שהייתם מסבירים לעמית..."></textarea>
-      <label>אילו שדות אתם צריכים? (בחרו לפחות 3)</label><div class="rq-chips" id="rqF">${['מזהה טיסה', 'מספר טיסה', 'יעד מתוכנן', 'שדה מוצא', 'זמן נחיתה מתוכנן', 'חברת תעופה', 'מספר נוסעים', 'צבע המטוס'].map(f => `<button data-f="${f}">${f}</button>`).join('')}</div>
-      <label>באיזו תדירות המידע צריך להתעדכן?</label><select id="rqFreq"><option value="">בחירה...</option><option>בזמן אמת</option><option>יומית</option><option>שבועית</option><option>חד פעמי</option></select>
-      <label>מי ישתמש בזה ולמה?</label><input id="rqWho" placeholder="למשל: מרכז השליטה – דוח הסטות שבועי למפקד">
-      <div class="qmeter"><b>איכות הדרישה:</b><div class="bar"><i id="rqMeter" style="width:0"></i></div><span id="rqMsg" style="font-size:13px;min-width:150px"></span></div>
-      <div id="rqCheck" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-top:12px;font-size:13.5px"></div>
-      <div style="margin-top:18px;display:flex;gap:10px;align-items:center"><button class="fbtn-p" id="rqSend" disabled style="padding:12px 24px;font-size:15px">🚀 שליחה לעידו</button><span style="font-size:12.5px;color:#777">${MASCOT('happy', 34)} השלימו את הסעיפים המסומנים ב-⬜ – והכפתור ייפתח</span><span class="flnk" data-rq="skip" style="margin-right:auto">⏩ דלגו וראו את התהליך</span></div></div></div>
-
-    <div class="rq-sec hidden" id="rqTrack"><h2>📦 הדרישה שלכם בדרך</h2><div class="pipe" id="rqPipe2"><div class="track"><i></i></div><span class="env">✉️</span>
-      <div class="stations">${[['🧑‍✈️', 'אתם'], ['🧑‍💼', 'עידו'], ['🏢', 'בית התוכנה'], ['🗄️', 'ספק המידע'], ['🧊', 'קובייה חדשה']].map(([i, b], k) => `<div class="st" data-st="${k}"><div class="ic">${i}</div><b>${b}</b></div>`).join('')}</div>
-      <div class="fast" id="rqFast"></div><div class="pcap" id="rqCap2"></div></div><div id="rqDone"></div></div>
+    ${S.mission === 'final' ? `<div class="rq-sec" style="text-align:center"><div class="tip">להמשך פרויקט הגמר אפשר להשתמש בקוביית הדוגמה המקומית "נתיבי טיסות". היא אינה נוצרת או נשלחת למערכת הכותל.</div>
+      <button class="fbtn-p" id="continueSample" data-rq="sample" style="margin-top:10px;padding:11px 20px">המשך עם קוביית הדוגמה</button></div>` : ''}
   </div></div>`);
   document.body.appendChild(el);
-  const F = new Set();
-  const score = () => {
-    let s = 0; const q = $('#rqQ').value.trim(), name = $('#rqName').value.trim(), who = $('#rqWho').value.trim(), fr = $('#rqFreq').value;
-    if (name.length > 3) s += 10; if (q.length > 25) s += 20; if (/יעד|נחת|מתוכנ|הסט|שונה/.test(q)) s += 15;
-    const good = ['מזהה טיסה', 'יעד מתוכנן', 'שדה מוצא', 'מספר טיסה', 'זמן נחיתה מתוכנן', 'חברת תעופה'].filter(f => F.has(f)).length; s += Math.min(25, good * 6);
-    if (F.has('מזהה טיסה') && F.has('יעד מתוכנן')) s += 5; if (F.has('צבע המטוס')) s -= 8; if (fr) s += 10; if (who.length > 5) s += 10;
-    s = Math.max(0, Math.min(100, s));
-    const m = $('#rqMeter'); m.style.width = s + '%'; m.style.background = s < 40 ? '#ff4b4b' : s < 70 ? '#ffc800' : '#58cc02';
-    $('#rqMsg').textContent = s < 40 ? 'עידו יצטרך לנחש... 🤷' : s < 70 ? 'כמעט! הוסיפו פרטים 👍' : 'דרישה מעולה! 🌟';
-    const checks = [[name.length > 3, 'שם לדרישה'], [q.length > 25, 'שאלה מבצעית (משפט מלא)'], [F.has('מזהה טיסה') || F.has('מספר טיסה'), 'שדה שמזהה טיסה'], [F.has('יעד מתוכנן'), 'השדה "יעד מתוכנן"'], [!!fr, 'תדירות עדכון'], [who.length > 5, 'מי ישתמש ולמה']];
-    $('#rqCheck').innerHTML = checks.map(([ok, l]) => `<div style="color:${ok ? '#46a302' : '#777'}">${ok ? '✅' : '⬜'} ${l}</div>`).join('');
-    $('#rqSend').disabled = !checks.every(c => c[0]);
-    if (F.has('צבע המטוס') && !el._colorWarned) { el._colorWarned = true; toast('🎨 צבע המטוס? לא קשור לשאלה – דרישה ממוקדת עדיפה'); }
-  };
-  el.addEventListener('input', score); el.addEventListener('change', score); setTimeout(score, 0);
-  $('#rqF').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; F.has(b.dataset.f) ? F.delete(b.dataset.f) : F.add(b.dataset.f); b.classList.toggle('on'); score(); };
-  const animate = (pipe, caps, fast, done) => {
-    const sts = $$('.st', pipe), env = $('.env', pipe), bar = $('.track i', pipe); let i = 0;
-    sts.forEach(s => s.classList.remove('on')); bar.style.width = '0';
-    const step = () => {
-      if (!pipe.isConnected) return;
-      sts.forEach((s, k) => s.classList.toggle('on', k <= i));
-      const st = sts[i], pr = pipe.getBoundingClientRect(), r = st.getBoundingClientRect();
-      env.style.right = (pr.right - r.right + r.width / 2 - 17) + 'px';
-      bar.style.width = (i / (sts.length - 1) * 100) + '%';
-      $('.pcap', pipe).textContent = caps[i]; if (fast) $('.fast', pipe).textContent = fast[i] || '';
-      fx('tick');
-      if (++i < sts.length) setTimeout(step, 1500); else done && setTimeout(done, 900);
-    };
-    step();
+  const continueSample = () => {
+    if (S.mission !== 'final' || !S.flags.wallOpened) return false;
+    S.unlocked.routes = true;
+    S.flags.sampleRoutesUnlocked = true;
+    S.catOpen['רשות שדות התעופה'] = true;
+    S.panel = 'catalog';
+    S.catTab = 'repos';
+    el.remove();
+    renderUI();
+    renderSide();
+    tick();
+    return true;
   };
   el.addEventListener('click', e => {
     const r = e.target.closest('[data-rq]');
-    if (r?.dataset.rq === 'back') { el.remove(); return; }
-    if (r?.dataset.rq === 'example') {
-      $('#rqName').value = 'קובייה של תוכניות טיסה (נתיבי טיסות)';
-      $('#rqQ').value = 'אני צריך לזהות את כל הטיסות שנחתו ביעד שונה מהיעד שאליו תוכננו (הסטות), כדי להפיק דוח חודשי למפקד מרכז השליטה. יש לי את הנחיתות בפועל, אבל חסר לי היעד המתוכנן של כל טיסה.';
-      ['מזהה טיסה', 'מספר טיסה', 'יעד מתוכנן', 'שדה מוצא', 'זמן נחיתה מתוכנן'].forEach(f => { if (!F.has(f)) { F.add(f); $(`[data-f="${f}"]`).classList.add('on'); } });
-      $('#rqFreq').value = 'יומית'; $('#rqWho').value = 'מרכז השליטה – דוח הסטות שבועי למפקד';
-      score(); $('#rqSend').scrollIntoView({ behavior: 'smooth', block: 'center' }); fx('pop'); return;
+    if (!r) return;
+    if (r.dataset.rq === 'back') { if (continueSample()) return; el.remove(); return; }
+    if (r.dataset.rq === 'wall') {
+      S.flags.wallOpened = true;
+      tick();
+      return;
     }
-    if (r?.dataset.rq === 'skip') { send(); return; }
-    if (r?.dataset.rq === 'demo') animate($('#rqPipe'), ['✉️ אתם מזהים צורך ומעלים דרישה עם שאלה מבצעית ברורה', '🧑‍💼 עידו קורא, שואל שאלות הבהרה ומתעדף מול שאר הדרישות', '🏢 עידו יושב עם בית התוכנה: מאפיינים את החיבור, השדות והתדירות', '🗄️ ספק המידע חושף את המידע, ובית התוכנה מחבר ובודק איכות', '🧊 הקובייה עולה לקטלוג – ועכשיו כל המשתמשים נהנים ממנה!']);
+    if (r.dataset.rq === 'sample' && !continueSample()) toast('פתחו קודם את מערכת הכותל; אחר כך תוכלו להמשיך עם קוביית הדוגמה.');
   });
-  $('#rqSend').onclick = () => send();
-  function send() {
-    if (el._sent) return; el._sent = true;
-    $('#rqSend').disabled = true; $('#rqTrack').classList.remove('hidden'); $('#rqTrack').scrollIntoView({ behavior: 'smooth' });
-    animate($('#rqPipe2'), ['הדרישה נשלחה ✔', 'עידו: "דרישה מצוינת! שאלה ברורה, שדות ממוקדים. מתעדף 👍"', 'בית התוכנה מפתח את החיבור לתוכניות הטיסה... 👩‍💻', 'נבדקה איכות הנתונים: 2,987 תוכניות טיסה ✔', '🎉 הקובייה "נתיבי טיסות" נוספה לקטלוג!'], ['', '⏩ יומיים אחרי...', '⏩ שבוע אחרי...', '⏩ עוד כמה ימים...', ''], () => {
-      S.unlocked.routes = true; S.flags.reqDone = true; S.catOpen['רשות שדות התעופה'] = true; fx('win'); window.FA_FX?.confetti();
-      $('#rqDone').innerHTML = `<div style="text-align:center;margin-top:24px">${window.FA_UI.CUBE({ icon: '🛫', name: 'נתיבי טיסות', count: 2987, ins: [['🔑', 'מזהה טיסה'], ['✈️', 'מספר טיסה'], ['📍', 'יעד מתוכנן']], outs: [['🔑', 'מזהה טיסה'], ['📍', 'שדה מוצא'], ['📍', 'יעד מתוכנן'], ['🕐', 'זמן נחיתה מתוכנן']] }).replace('class="cube"', 'class="cube" style="margin:0 auto"')}
-        <p style="font-size:17px;margin:24px 0 10px"><b>תודה שהפכתם את FLOW לטובה יותר!</b> 🙌 הקובייה זמינה עכשיו לכם – ולכל המשתמשים בארגון.</p><button class="fbtn-p" style="padding:12px 26px;font-size:15px" data-rq="back">חזרה לקנבס ← בואו נשתמש בה</button></div>`;
-      $('#rqDone').scrollIntoView({ behavior: 'smooth' });
-      say('🎉 הקובייה <b>"נתיבי טיסות"</b> נוספה לקטלוג ← מאגרים ← רשות שדות התעופה. כל הכבוד – הדרישה שלכם עזרה לכולם!', [['👀 הראה לי', 'show']]);
-      renderSide(); tick();
-    });
-  }
 }
 
 window.FA_BUILDER = { open };
