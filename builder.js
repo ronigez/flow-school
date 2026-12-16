@@ -6,7 +6,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const h = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
-const { OLIM, WELFARE, CITIES, HOSPITALS } = window.FA_DATA;
+const { OLIM, WELFARE, CITIES, HOSPITALS, CIVIL_INCIDENTS, CIVIL_STATIONS } = window.FA_DATA;
 const FL = window.FA_FLIGHTS;
 const { MASCOT } = window.FA_UI;
 const fx = k => window.FA_FX?.sound(k);
@@ -33,6 +33,8 @@ const IC = {
   plane: '<svg viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" fill="#5fd0d6"/></svg>',
   planeW: '<svg viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" fill="#fff"/></svg>',
   route: '<svg viewBox="0 0 24 24" fill="none"><circle cx="5" cy="18" r="2.6" fill="#ffc800"/><circle cx="19" cy="6" r="2.6" fill="#58cc02"/><path d="M7 17c6-1 2-9 10-10" stroke="#fff" stroke-width="2" stroke-dasharray="3 2.5"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>',
+  chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v12H9l-5 4z"/><path d="M8 9h8M8 13h5"/></svg>',
   flag: '<svg viewBox="0 0 30 22"><rect x=".5" y=".5" width="29" height="21" fill="#fff" stroke="#ccd"/><rect x="1" y="3" width="28" height="2.6" fill="#1f5fd6"/><rect x="1" y="16.4" width="28" height="2.6" fill="#1f5fd6"/><path d="m15 7 3.3 5.8h-6.6zM15 14.8l-3.3-5.8h6.6z" fill="none" stroke="#1f5fd6" stroke-width="1"/></svg>',
   merge: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="8" fill="#5fd0d6"/><rect x="13" y="12" width="8" height="8" fill="#c59bff"/><path d="M11 8h4v4" fill="none" stroke="#fff" stroke-width="2"/></svg>',
   compare: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="3" y="5" width="7" height="14" rx="1.5" fill="#5fd0d6" stroke="none"/><rect x="14" y="5" width="7" height="14" rx="1.5" fill="#c59bff" stroke="none"/><path d="M10.5 9.5h3M10.5 14.5h3M13 8l-4 8"/></svg>',
@@ -56,8 +58,8 @@ const IC = {
 const ic = (n, s = 16) => `<svg class="i" style="width:${s}px;height:${s}px" ${(IC[n] || IC.doc).slice(5)}`;
 
 /* ================= data definitions ================= */
-const LABEL = { fid: 'מזהה טיסה', flight: 'מספר טיסה', airline: 'חברת תעופה', origin: 'שדה מוצא', planned: 'יעד מתוכנן', sched: 'זמן נחיתה מתוכנן', aircraft: 'מטוס (רישום)', actual: 'שדה נחיתה בפועל', landed: 'זמן נחיתה בפועל', ldate: 'תאריך', id: 'תעודת זהות', name: 'שם', country: 'ארץ מוצא', status: 'סטטוס הגירה', wstatus: 'סטטוס אישי', city: 'עיר מגורים', district: 'מחוז', type: 'סוג יישוב', polygon: 'פוליגון / אזור', hospitalId: 'מזהה מוסד', hospital: 'שם בית חולים', careType: 'סוג שירות', beds: 'מספר מיטות', count: 'מספר רשומות', value: 'ערך' };
-const FICON = { fid: 'key', flight: 'plane', airline: 'doc', origin: 'pin', planned: 'pin', actual: 'pin', sched: 'clock', landed: 'clock', ldate: 'clock', aircraft: 'doc', id: 'person', name: 'doc', country: 'doc', status: 'doc', wstatus: 'doc', city: 'home', district: 'pin', type: 'doc', polygon: 'pin', hospitalId: 'key', hospital: 'doc', careType: 'doc', beds: 'chart', count: 'chart', value: 'doc' };
+const LABEL = { fid: 'מזהה טיסה', flight: 'מספר טיסה', airline: 'חברת תעופה', origin: 'שדה מוצא', planned: 'יעד מתוכנן', sched: 'זמן נחיתה מתוכנן', aircraft: 'מטוס (רישום)', actual: 'שדה נחיתה בפועל', landed: 'זמן נחיתה בפועל', ldate: 'תאריך', id: 'תעודת זהות', name: 'שם', country: 'ארץ מוצא', status: 'סטטוס הגירה', wstatus: 'סטטוס אישי', city: 'עיר מגורים', district: 'מחוז', type: 'סוג יישוב', polygon: 'פוליגון / אזור', hospitalId: 'מזהה מוסד', hospital: 'שם בית חולים', careType: 'סוג שירות', beds: 'מספר מיטות', incidentId: 'מזהה אירוע', incidentType: 'סוג אירוע', area: 'אזור', severity: 'רמת טיפול', reportedAt: 'מועד דיווח', stationId: 'מזהה תחנה', station: 'תחנת כיבוי והצלה', availableTeams: 'צוותים זמינים', count: 'מספר רשומות', value: 'ערך' };
+const FICON = { fid: 'key', flight: 'plane', airline: 'doc', origin: 'pin', planned: 'pin', actual: 'pin', sched: 'clock', landed: 'clock', ldate: 'clock', aircraft: 'doc', id: 'person', name: 'doc', country: 'doc', status: 'doc', wstatus: 'doc', city: 'home', district: 'pin', type: 'doc', polygon: 'pin', hospitalId: 'key', hospital: 'doc', careType: 'doc', beds: 'chart', incidentId: 'key', incidentType: 'home', area: 'pin', severity: 'doc', reportedAt: 'clock', stationId: 'key', station: 'home', availableTeams: 'chart', count: 'chart', value: 'doc' };
 const fld = k => ({ key: k, label: LABEL[k] || k, icon: FICON[k] || 'doc' });
 const strip = rows => rows.map(r => { const o = {}; for (const k in r) if (k[0] !== '_') o[k] = r[k]; return o; });
 const uniq = (rows, k) => [...new Set(rows.map(r => r[k]))].sort((a, b) => String(a).localeCompare(String(b), 'he'));
@@ -95,10 +97,26 @@ const DEFS = {
     inputs: ['hospitalId', 'city', 'careType', 'beds'], outputs: ['hospitalId', 'hospital', 'city', 'careType', 'beds'],
     opts: { hospitalId: uniq(HOSPITALS.rows, 'hospitalId'), city: uniq(HOSPITALS.rows, 'city'), careType: uniq(HOSPITALS.rows, 'careType') },
     sections: [['פרטי מוסד', ['hospitalId', 'city']], ['פרטים נוספים', ['careType', 'beds']]] },
+  civilIncidents: { kind: 'cube', name: 'אירועי חירום אזרחיים - דוגמה', icon: 'home', folder: 'חירום אזרחי (דוגמה)', rows: () => CIVIL_INCIDENTS.rows,
+    desc: 'אירועי חירום אזרחיים מומצאים לתרגול. אין כאן מיקומים מדויקים או נתונים מבצעיים אמיתיים.',
+    ownerName: 'צוות תרגול אזרחי', ownerPhone: '050-000-0006', guide: 'סננו אירועים לפי האזור הגיאוגרפי. נתוני האזור מומצאים ומיועדים לתרגול בלבד.',
+    inputs: ['incidentType', 'area', 'polygon', 'severity'], outputs: ['incidentId', 'incidentType', 'area', 'severity', 'reportedAt'],
+    opts: { incidentType: uniq(CIVIL_INCIDENTS.rows, 'incidentType'), area: uniq(CIVIL_INCIDENTS.rows, 'area'), polygon: CITY_POLYGONS, severity: uniq(CIVIL_INCIDENTS.rows, 'severity') },
+    sections: [['פרטי אירוע', ['incidentId', 'incidentType', 'severity']], ['אזור', ['area', 'polygon']]] },
+  civilStations: { kind: 'cube', name: 'תחנות כיבוי והצלה - דוגמה', icon: 'home', folder: 'חירום אזרחי (דוגמה)', rows: () => CIVIL_STATIONS.rows,
+    desc: 'סיכום אזורי מומצא של תחנות וצוותים זמינים לצורכי תרגול בלבד; אין בו מיקומי צוותים אמיתיים.',
+    ownerName: 'צוות תרגול אזרחי', ownerPhone: '050-000-0006', guide: 'הנתונים מסוכמים לפי אזור בלבד. חברו למאגר האירועים לפי שדה "אזור".',
+    inputs: ['stationId', 'area'], outputs: ['stationId', 'station', 'area', 'availableTeams'],
+    opts: { stationId: uniq(CIVIL_STATIONS.rows, 'stationId'), area: uniq(CIVIL_STATIONS.rows, 'area') },
+    sections: [['תחנה ואזור', ['stationId', 'area']], ['משאבים לדוגמה', ['availableTeams']]] },
   join: { kind: 'tool', name: 'מיזוג תוצאות - JOIN', icon: 'merge', desc: 'מחבר שתי קוביות לפי מפתח משותף. מחזיר רק רשומות שהמפתח שלהן מופיע בשני הצדדים, עם העמודות של שניהם.', ins: [['c1', 'קובייה 1'], ['c2', 'קובייה 2']] },
   union: { kind: 'tool', name: 'איחוד תוצאות - UNION', icon: 'merge', desc: 'מאחד שתי רשימות בעלות מבנה דומה ומסיר רשומות זהות.', ins: [['c1', 'קובייה 1'], ['c2', 'קובייה 2']] },
   group: { kind: 'tool', name: 'סינון וקיבוץ נתונים', icon: 'chart', desc: 'מקבץ רשומות לפי שדה נבחר ומציג את מספר הרשומות בכל קבוצה.', ins: [['src', 'מקור נתונים']] },
   compare: { kind: 'tool', name: 'השוואת שדות', icon: 'compare', desc: 'משווה בין שני שדות באותה שורה ומשאיר רק את השורות שעומדות בתנאי (שווה / שונה).', ins: [['src', 'מקור נתונים']] },
+  mail: { kind: 'follow', name: 'הפצה למייל', icon: 'mail', desc: 'הדמיית הפצת תוצאות למייל.', successMessage: 'התוצאות נשלחו למייל בהצלחה', recipientPlaceholder: 'למשל צוות.תעופה@local', ins: [['src', 'מקור נתונים']] },
+  chat: { kind: 'follow', name: 'הפצה לצ׳אט המבצעי', icon: 'chat', desc: 'הדמיית הפצת תוצאות לצ׳אט המבצעי.', successMessage: 'ההודעה נשלחה לצ׳אט המבצעי בהצלחה', recipientPlaceholder: 'למשל צוות תפעול', ins: [['src', 'מקור נתונים']] },
+  cargo: { kind: 'follow', name: 'הפצה לקארגו', icon: 'cube', desc: 'הדמיית הפצת תוצאות למערכת קארגו.', successMessage: 'התוצאות נשלחו לקארגו בהצלחה', recipientPlaceholder: 'למשל צוות קארגו', ins: [['src', 'מקור נתונים']] },
+  zan: { kind: 'follow', name: 'הפצה לזן', icon: 'docGen', desc: 'הדמיית הפצת תוצאות למערכת זן.', successMessage: 'התוצאות נשלחו לזן בהצלחה', recipientPlaceholder: 'למשל צוות זן', ins: [['src', 'מקור נתונים']] },
   doc: { kind: 'follow', name: 'הפקת מסמך', icon: 'docGen', desc: 'טיפול המשך: לוקחת את התוצאות ומפיקה מהן מסמך מסודר – רקע, ממצאים, גרף, פירוט והמלצות.', ins: [['src', 'מקור נתונים']] },
   text: { kind: 'ent', name: 'טקסט', icon: 'textE', desc: 'ישות: ערך טקסט שמזינים ומחברים לשדה קלט.' },
   time: { kind: 'ent', name: 'טווח זמנים', icon: 'clockO', desc: 'ישות: תאריך או טווח תאריכים.' },
@@ -112,7 +130,7 @@ const MISSIONS = {
     intro: 'היי! 👋 אני קובי, העוזר האישי שלכם בקנבס. זה בדיוק אותו קנבס כמו ב-FLOW. אני אלווה אתכם צעד אחרי צעד – ותמיד אפשר לשאול אותי שאלות כאן למטה.',
     steps: [
       { t: 'פתחו את "קטלוג הקוביות" והוסיפו את "מצב אישי - משרד הרווחה" (מאגרים ← משרד הרווחה)', hint: 'לחצו על <b>קטלוג הקוביות</b> בצד ימין למעלה, עברו ל"מאגרים", פתחו את התיקייה "משרד הרווחה" ולחצו על הקובייה (או גררו אותה לקנבס).', target: () => catTarget('welfare'), ok: s => has(s, 'welfare') },
-      { t: 'לחצו על הקובייה כדי לפתוח את "פרמטרים להרצת הקובייה"', hint: 'לחיצה על קובייה בקנבס פותחת מימין את חלון הפרמטרים שלה.', target: () => $('.fn[data-k=welfare]'), auto: () => { const n = has(S, 'welfare'); if (n) select(n.id); }, ok: s => (s.sel && node(s.sel)?.def === 'welfare') || !!has(s, 'welfare')?.params.city },
+      { t: 'לחצו פעמיים על הקובייה כדי לפתוח את "פרמטרים להרצת הקובייה"', hint: 'לחיצה אחת בוחרת את הקובייה. לחיצה כפולה פותחת מימין את חלון הפרמטרים שלה.', target: () => $('.fn[data-k=welfare]'), auto: () => { const n = has(S, 'welfare'); if (n) select(n.id, true); }, ok: s => (s.sel && node(s.sel)?.def === 'welfare' && s.panel === 'params') || !!has(s, 'welfare')?.params.city },
       { t: 'בחרו בפרמטר "עיר מגורים" את הערך חיפה', hint: 'בחלון הפרמטרים, תחת "פרטים אישיים", בחרו <b>עיר מגורים = חיפה</b>. פרמטר = מסננת.', target: () => $('[data-pf=city]'), ok: s => has(s, 'welfare')?.params.city === 'חיפה' },
       { t: 'הריצו את המארז ▶', hint: 'לחצו על כפתור ה-▶ הגדול באמצע הסרגל העליון. התג הירוק על הקובייה יראה כמה רשומות חזרו.', target: () => $('[data-u=play]'), ok: s => ranOk(has(s, 'welfare')) },
       { t: 'פתחו את מסך התוצאות של הקובייה', hint: 'לחצו על הקובייה בקנבס כדי לבחור אותה, ואז על <b>מסך התוצאות</b> בצד שמאל – או על הלשונית <b>"כלל תוצאות הקובייה"</b> בתחתית המסך.', target: () => { const n = has(S, 'welfare'); if (n && S.sel !== n.id) select(n.id); return $('[data-u=results]'); }, auto: () => { const n = has(S, 'welfare'); if (n) { S.sel = n.id; openResults(n.id); } }, ok: s => s.results && node(s.results)?.def === 'welfare' }
@@ -121,7 +139,7 @@ const MISSIONS = {
     value: 'יפה מאוד! 🎉 בניתם קובייה, סיננתם והרצתם – בלי שורת קוד אחת. מצאתם ש-<b>4 אנשים</b> המוכרים לרווחה גרים בחיפה.'
   },
   final: {
-    title: 'פרויקט גמר: הסטות טיסה', pkg: 'זיהוי הסטות טיסה - מרץ 2026',
+    title: 'חובה: פרויקט גמר – הסטות טיסה', pkg: 'זיהוי הסטות טיסה - מרץ 2026',
     question: '✈️ <b>זהו את כל הטיסות שנחתו ביעד שונה מהיעד שאליו הן תוכננו להגיע</b> (מרץ 2026) – והפיקו דוח למנהלת התפעול.',
     intro: 'ברוכים הבאים לפרויקט הגמר! 🏆 ננתח נתוני תעופה אזרחית של חודש שלם. אותם כלים מתאימים גם לנתוני בריאות, רווחה ושירותים ציבוריים. אני כאן לכל שאלה – פשוט כתבו לי.',
     steps: [
@@ -142,6 +160,23 @@ const MISSIONS = {
     ],
     quiz: null, // built dynamically from data
     value: null
+  },
+  'civil-response': {
+    title: 'תרגול רשות: אירועי חירום אזרחיים', pkg: 'תרגול חירום אזרחי - נתוני דוגמה',
+    question: 'סננו אירועים באזור רמת הגולן וחברו אליהם את תחנת הכיבוי האזורית.',
+    intro: 'תרגול רשות בסביבה אזרחית בלבד. כל האירועים והמשאבים מומצאים, מסוכמים לפי אזור, ואינם מייצגים מיקומים או נתונים מבצעיים אמיתיים.',
+    steps: [
+      { t: 'הוסיפו את קוביית "אירועי חירום אזרחיים - דוגמה"', hint: 'בקטלוג ← מאגרים ← תיקיית "חירום אזרחי (דוגמה)". כל הרשומות בקובייה מומצאות.', target: () => catTarget('civilIncidents'), ok: s => has(s, 'civilIncidents') },
+      { t: 'הוסיפו ערך גיאוגרפי ובחרו "רמת הגולן"', hint: 'בקטלוג ← ישויות ← אזור גיאוגרפי (פוליגון). לחצו פעמיים על הערך ובחרו "רמת הגולן".', target: () => has(S, 'geo') ? $('[data-pf=value]') : catTarget('geo'), auto: () => { const n = has(S, 'geo'); if (n) select(n.id, true); }, ok: s => has(s, 'geo')?.params.value === 'רמת הגולן' },
+      { t: 'חברו את הערך הגיאוגרפי לקלט האזור בקוביית האירועים', hint: 'גררו קו מפלט קוביית הערך אל קלט "פוליגון / אזור" בקוביית האירועים.', target: () => $('.fn[data-k=civilIncidents] .fport[data-p=polygon][data-d=in]'), ok: s => S.edges.some(e => e.tp === 'polygon' && node(e.f)?.def === 'geo' && node(e.t)?.def === 'civilIncidents') },
+      { t: 'הוסיפו את קוביית "תחנות כיבוי והצלה - דוגמה"', hint: 'היא באותה תיקייה בקטלוג. הנתונים מסוכמים לפי אזור ומומצאים לצורך התרגול.', target: () => catTarget('civilStations'), ok: s => has(s, 'civilStations') },
+      { t: 'הוסיפו JOIN וחברו אליו את שתי הקוביות', hint: 'חברו את "כל תוצאות הקובייה" של האירועים ושל התחנות לשני קלטי ה-JOIN.', target: () => has(S, 'join') ? $('.fn[data-k=join] .fport[data-d=in]') : catTarget('join'), ok: s => { const j = has(s, 'join'); return j && srcDefs(j).includes('civilIncidents') && srcDefs(j).includes('civilStations'); } },
+      { t: 'בחרו "אזור" כמפתח החיבור', hint: 'בשתי הקוביות יש שדה אזור. בחרו בו כדי לצרף את אירועי האזור לתחנה האזורית.', target: () => $('[data-pf=key]'), ok: s => has(s, 'join')?.params.key === 'area' },
+      { t: 'הריצו את המארז ▶', hint: 'הנתונים המקומיים יסננו אירועים ברמת הגולן ויצרפו אליהם את סיכום התחנה בצפון.', target: () => $('[data-u=play]'), ok: s => ranOk(has(s, 'join')) && has(s, 'join').count === 2 },
+      { t: 'פתחו את תוצאות ה-JOIN ובדקו את הטבלה', hint: 'בדקו שמופיעים שני אירועים ותחנת הדוגמה האזורית.', target: () => { const j = has(S, 'join'); if (j && S.sel !== j.id) select(j.id); return $('[data-u=results]'); }, ok: s => s.results === has(s, 'join')?.id }
+    ],
+    quiz: [{ q: 'כמה אירועים נשארו אחרי בחירת רמת הגולן?', opts: ['אירוע אחד', 'שני אירועים', 'שלושה אירועים'], a: 1 }],
+    value: '🧪 התרגול הושלם! כל הנתונים כאן מומצאים ונועדו ללמידה בלבד; אין להשתמש בהם לקבלת החלטות או כמידע אמיתי.'
   },
   sandbox: { title: 'ארגז חול', pkg: 'ארגז חול', question: 'קנבס חופשי עם כל הקוביות – כולל טיסות. נסו שאלות משלכם.', intro: 'זה ארגז החול 🧪 כל הקוביות פתוחות. שאלו אותי כל דבר.', steps: [], quiz: [], value: '' }
 };
@@ -189,6 +224,7 @@ function rowsOf(n) {
 function inEdge(n, tp) { return S.edges.find(e => e.t === n.id && e.tp === tp); }
 function compute(n) {
   const d = D(n);
+  if (d.kind === 'follow' && n.def !== 'doc' && !n.params.recipient?.trim()) return null;
   if (d.kind === 'ent') return [{ value: n.params.value || '' }];
   if (d.kind === 'cube') {
     let rows = d.rows();
@@ -261,7 +297,7 @@ function open(mid, cb, scenario) {
   } : base;
   onDone = cb; uid = 0; ver = 0; cache.clear(); signatureCache.clear();
   S = { mission: mid, nodes: [], edges: [], view: { x: 0, y: 0, k: 1 }, sel: null, panel: null, cubeInfoNode: null, cubeInfoView: 'details', catTab: 'repos', catQ: '', catOpen: {}, results: null, resTab: 'table', resH: null, resShown: 100, resFilters: {}, resSel: -1,
-    mode: 'query', run: { state: 'idle', total: 0, done: 0, elapsed: 0 }, answer: [], viz: {}, flags: {}, scenario: scenario?.id || null, unlocked: { routes: mid !== 'final' }, fav: false, tbMin: false, runOpen: false, quizI: 0, finished: false };
+    mode: 'query', run: { state: 'idle', total: 0, done: 0, elapsed: 0 }, answer: [], viz: {}, flags: {}, scenario: scenario?.id || null, unlocked: { routes: mid !== 'final' }, fav: false, cubeFavs: [], tbMin: false, runOpen: false, quizI: 0, finished: false };
   K = { open: true, msgs: [], unread: false, lastStep: -1 };
   const el = h(`<div id="builder"><div id="fHdr"></div><div id="fMain"><div id="fStage"><div id="fWorld"><svg id="fEdges"></svg></div></div><div id="fOv"></div><div id="fSideC"></div><div id="fResC"></div><div id="kobi"></div></div></div>`);
   document.body.appendChild(el);
@@ -302,6 +338,7 @@ function summary(n) {
   if (n.def === 'group') return p.field ? `<span class="chipf">📊 קיבוץ לפי: ${LABEL[p.field]}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">📊 בחרו שדה לקיבוץ</span>';
   if (n.def === 'compare') return p.a && p.b && p.op ? `<span class="chipf">${LABEL[p.a]} ${p.op === 'ne' ? '≠' : '='} ${LABEL[p.b]}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">⚖️ הגדירו השוואה</span>';
   if (n.def === 'doc') return `<span class="chipf">📄 ${esc(p.title || 'מסמך')}</span>`;
+  if (D(n).kind === 'follow') return p.recipient ? `<span class="chipf">📨 נמען: ${esc(p.recipient)}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">📨 הגדירו נמען</span>';
   if (n.def === 'geo') return p.value ? `<span class="chipf">🗺️ ${esc(p.value)}</span>` : '';
   const f = Object.entries(p).filter(([, v]) => v);
   return f.length ? f.map(([k, v]) => `<span class="chipf">🔎 ${LABEL[k]} = ${esc(v)}</span>`).join(' ') : '';
@@ -379,7 +416,10 @@ function runboxHtml() {
   const r = S.run, open = S.runOpen;
   const car = `<span style="margin-right:auto;color:#3fb8c0">${ic(open ? 'chevU' : 'chevD', 12)}</span>`;
   if (r.state === 'idle') return `<div class="hd">המארז טרם הורץ${car}</div>`;
-  if (r.state === 'done') return `<div class="hd">המארז סיים לרוץ בהצלחה${car}</div>${open ? `<div class="bd"><u>טיפולי המשך במארז:</u>${has(S, 'doc') ? 'הפקת מסמך' : 'ללא'}<u>זמן הריצה של המארז:</u>${(r.elapsed / 1000).toFixed(3)} שניות</div>` : ''}`;
+  if (r.state === 'done') {
+    const followups = S.nodes.filter(n => D(n).kind === 'follow').map(titleOf).join(' · ') || 'ללא';
+    return `<div class="hd">המארז סיים לרוץ בהצלחה${car}</div>${open ? `<div class="bd"><u>טיפולי המשך במארז:</u>${esc(followups)}<u>זמן הריצה של המארז:</u>${(r.elapsed / 1000).toFixed(3)} שניות</div>` : ''}`;
+  }
   return `<div class="hd">${r.total - r.done}/${r.total} קוביות נותרו לריצה${r.state === 'paused' ? ' (מושהה)' : ''}${car}</div>${open ? `<div class="bd"><u>כעת בריצה:</u>${esc(r.cur || '—')}</div>` : ''}`;
 }
 
@@ -421,12 +461,16 @@ function renderCubeInfo(c, n) {
 }
 function catItems() {
   const it = (def, extra = {}) => ({ def, name: DEFS[def].name, icon: DEFS[def].icon, ...extra });
+  const sandbox = S.mission === 'sandbox', civilResponse = S.mission === 'civil-response';
   return {
-    folders: [['משרד העלייה והקליטה', [it('olim')]], ['משרד הרווחה', [it('welfare')]], ['רשות שדות התעופה', [it('landings'), ...(S.unlocked.routes ? [it('routes', { badge: S.mission === 'final' ? 'דוגמה' : '' })] : [])]], ...(S.mission === 'sandbox' ? [['שכבות מידע', [it('cities')]], ['בתי חולים', [it('hospitals')]]] : [])],
-    ents: [it('text'), it('time'), ...(S.mission === 'sandbox' ? [it('geo')] : [])], tools: [it('join'), it('compare'), ...(S.mission === 'sandbox' ? [it('union'), it('group')] : [])], fu: [it('doc')]
+    folders: [['משרד העלייה והקליטה', [it('olim')]], ['משרד הרווחה', [it('welfare')]], ['רשות שדות התעופה', [it('landings'), ...(S.unlocked.routes ? [it('routes', { badge: S.mission === 'final' ? 'דוגמה' : '' })] : [])]], ...(sandbox ? [['שכבות מידע', [it('cities')]], ['בתי חולים', [it('hospitals')]]] : []), ...(civilResponse ? [['חירום אזרחי (דוגמה)', [it('civilIncidents'), it('civilStations')]]] : [])],
+    ents: [it('text'), it('time'), ...(sandbox || civilResponse ? [it('geo')] : [])], tools: [it('join'), it('compare'), ...(sandbox ? [it('union'), it('group')] : [])], fu: [it('mail'), it('chat'), it('cargo'), it('zan'), it('doc')]
   };
 }
-function itemHtml(x) { return `<div class="citem" draggable="true" data-item="${x.def}"><span>${ic(x.icon === 'plane' ? 'plane' : x.icon, 22)}</span><span class="nm">${esc(x.name)}</span>${x.badge ? `<span class="new">${esc(x.badge)}</span>` : x.isNew ? '<span class="new">חדש!</span>' : ''}<span style="color:#bbb">${ic('star', 15)}</span></div>`; }
+function itemHtml(x) {
+  const favorite = S.cubeFavs.includes(x.def);
+  return `<div class="citem" draggable="true" data-item="${x.def}"><span>${ic(x.icon === 'plane' ? 'plane' : x.icon, 22)}</span><span class="nm">${esc(x.name)}</span>${x.badge ? `<span class="new">${esc(x.badge)}</span>` : x.isNew ? '<span class="new">חדש!</span>' : ''}<button type="button" class="cstar ${favorite ? 'on' : ''}" data-fav="${x.def}" aria-label="${favorite ? 'הסרה' : 'הוספה'} של ${esc(x.name)} ${favorite ? 'מהמועדפים' : 'למועדפים'}" title="${favorite ? 'הסרה מהמועדפים' : 'הוספה למועדפים'}">${ic('star', 15)}</button></div>`;
+}
 function renderCatalog(c) {
   const C = catItems(), q = S.catQ.trim(), tab = S.catTab;
   let body = '';
@@ -437,7 +481,11 @@ function renderCatalog(c) {
   else if (tab === 'ents') body = `<div class="cat-h">ישויות</div><div class="cat-sh">קוביות</div>${C.ents.map(itemHtml).join('')}`;
   else if (tab === 'tools') body = `<div class="cat-h">כלי עזר</div><div class="cat-sh">קוביות</div>${C.tools.map(itemHtml).join('')}`;
   else if (tab === 'fu') body = `<div class="cat-h">טיפולי המשך</div><div class="cat-sh">קוביות</div>${C.fu.map(itemHtml).join('')}`;
-  else body = `<div class="cat-h">מועדפות</div><div class="cnone">סמנו קוביות בכוכב כדי שיופיעו כאן</div>`;
+  else {
+    const all = [...C.folders.flatMap(f => f[1]), ...C.ents, ...C.tools, ...C.fu];
+    const favorites = all.filter(x => S.cubeFavs.includes(x.def));
+    body = `<div class="cat-h">מועדפות</div>${favorites.length ? favorites.map(itemHtml).join('') : '<div class="cnone">סמנו קוביות בכוכב כדי שיופיעו כאן</div>'}`;
+  }
   const tabs = [['fav', 'מועדפות'], ['repos', 'מאגרים'], ['ents', 'ישויות'], ['tools', 'כלי עזר'], ['fu', 'טיפולי המשך']];
   c.innerHTML = `<div class="fside"><h3>הוספת קוביות</h3><div style="padding:0 14px"><div class="fsearch" style="border-color:#5fd0d6;height:34px"><input id="fCatQ" value="${esc(S.catQ)}" placeholder="חפש קוביות, ישויות, תיקיות...">${ic('search', 14)}</div></div>
     <div class="ctabs">${tabs.map(([k, l]) => `<span class="ct ${tab === k && !q ? 'on' : ''}" data-ct="${k}">${l}</span>`).join('')}</div><div class="scroll">${body}</div></div>`;
@@ -488,12 +536,18 @@ function renderParams(c) {
       ${sel('cls', 'סיווג', [['בלמ"ס', 'בלמ"ס'], ['לשימוש פנימי', 'לשימוש פנימי']], n.params.cls)}
       ${sel('chart', 'גרף במסמך – קיבוץ לפי', cols, n.params.chart)}
       ${ranOk(n) ? '<div class="ffld"><button class="fbtn-p" data-opendoc="' + n.id + '">📄 פתיחת המסמך</button></div>' : '<div class="ffld"><div class="hint">חברו מקור נתונים והריצו כדי להפיק את המסמך</div></div>'}`;
+  } else if (d.kind === 'follow') {
+    const source = inEdge(n, 'src');
+    body = `<div class="fsect">${ic('chevD', 12)}הגדרות הפצה</div>
+      <div class="ffld"><div class="lb">למי לשלוח?</div><input class="finp" data-pf="recipient" value="${esc(n.params.recipient || '')}" placeholder="${esc(d.recipientPlaceholder)}"></div>
+      <div class="ffld"><div class="lb">מקור הנתונים</div><div class="fsrc">${source ? esc(titleOf(node(source.f))) : 'לא מחובר – חברו מקור נתונים ל״כל תוצאות הקובייה״'}</div></div>
+      <div class="ffld"><div class="hint" style="line-height:1.6">ההפצה היא הדמיה מקומית בלבד. לא נשלח מידע למייל או למערכת חיצונית.</div></div>`;
   } else if (d.kind === 'ent') {
     body = `<div class="fsect">${ic('chevD', 12)}ערך</div><div class="ffld"><div class="lb">${d.name}</div>${d.values ? sel('value', d.name, d.values.map(v => [v, v]), n.params.value) : `<input class="finp" data-pf="value" value="${esc(n.params.value || '')}" placeholder="הזינו ערך...">`}</div>`;
   }
   c.innerHTML = `<div class="fside"><button class="close" data-u="closePanel">${ic('x', 16)}</button><h3>פרמטרים להרצת הקובייה</h3>
     <div style="display:flex;gap:6px;align-items:center;padding:0 16px;color:#999;font-size:12px">${ic(d.icon, 18)}<span>${esc(titleOf(n))}</span><span style="color:#3fb8c0;cursor:pointer" data-nt="info">${ic('info', 13)}</span></div>
-    <div class="scroll" style="margin-top:8px">${body}<div class="ffld" style="margin:14px 0"><button class="fbtn-d" data-u="delNode">${ic('trash', 13)} הסרה מהקנבס</button></div></div></div>`;
+    <div class="scroll" style="margin-top:8px">${body}</div></div>`;
 }
 
 /* ================= interactions ================= */
@@ -525,10 +579,13 @@ function connect(from, to) {
   S.edges.push({ f: from.n, fp: from.p, t: to.n, tp: to.p }); changed(); fx('pop');
   renderNodes(); if (S.panel === 'params') renderSide(); tick();
 }
-function select(id) {
+function select(id, openParams = false) {
+  const previous = S.sel;
   if (S.cubeInfoNode && S.cubeInfoNode !== id) S.cubeInfoNode = null;
   S.cubeInfoView = 'details';
-  S.sel = id; S.panel = id ? 'params' : (S.panel === 'params' ? null : S.panel);
+  S.sel = id;
+  if (openParams) S.panel = 'params';
+  else if (!id || (previous !== id && S.panel === 'params')) S.panel = null;
   renderNodes(); renderUI(); renderSide(); tick();
 }
 function deleteSel() {
@@ -552,14 +609,14 @@ function startRename(id) {
   inp.onblur = () => done(true); inp.onmousedown = e => e.stopPropagation();
 }
 function bindStage() {
-  const stage = $('#fStage'); let drag = null;
+  const stage = $('#fStage'); let drag = null, lastNodeClick = null;
   const toWorld = (cx, cy) => { const r = stage.getBoundingClientRect(), v = S.view; return { x: (cx - r.left - v.x) / v.k, y: (cy - r.top - v.y) / v.k }; };
   stage.addEventListener('mousedown', e => {
     if (e.button !== 0 || e.target.closest('.ntools,input')) return;
     const port = e.target.closest('.fport');
     if (port) { e.preventDefault(); drag = { kind: 'link', n: port.dataset.n, p: port.dataset.p, d: port.dataset.d, a: portPos(port.dataset.n, port.dataset.p, port.dataset.d) }; return; }
     const pen = e.target.closest('.pen'); if (pen) { e.preventDefault(); if (S.sel !== pen.dataset.ren) select(pen.dataset.ren); startRename(pen.dataset.ren); return; }
-    const ttl = e.target.closest('.ttl'); if (ttl && S.sel === ttl.dataset.ren) { e.preventDefault(); startRename(ttl.dataset.ren); return; }
+    const ttl = e.target.closest('.ttl'); if (ttl && S.sel === ttl.dataset.ren && !(lastNodeClick && lastNodeClick.id === ttl.dataset.ren && Date.now() - lastNodeClick.time <= 500)) { e.preventDefault(); startRename(ttl.dataset.ren); return; }
     if (e.target.closest('button')) return;
     const nd = e.target.closest('.fn,.fent');
     if (nd) { const n = node(nd.dataset.id); drag = { kind: 'node', n, sx: e.clientX, sy: e.clientY, ox: n.x, oy: n.y, moved: false }; return; }
@@ -578,8 +635,15 @@ function bindStage() {
   winUp = e => {
     if (!drag || !$('#builder')) { drag = null; return; }
     const d = drag; drag = null; stage.classList.remove('panning');
-    if (d.kind === 'pan' && !d.moved && S.sel) { S.sel = null; if (S.panel === 'params') S.panel = null; renderNodes(); renderUI(); renderSide(); }
-    if (d.kind === 'node') { if (d.moved) renderNodes(); else select(d.n.id); }
+    if (d.kind === 'pan') { lastNodeClick = null; if (!d.moved && S.sel) { S.sel = null; if (S.panel === 'params') S.panel = null; renderNodes(); renderUI(); renderSide(); } }
+    if (d.kind === 'node') {
+      if (d.moved) { lastNodeClick = null; renderNodes(); }
+      else {
+        const now = Date.now(), doubleClick = lastNodeClick && lastNodeClick.id === d.n.id && now - lastNodeClick.time <= 500;
+        lastNodeClick = doubleClick ? null : { id: d.n.id, time: now };
+        select(d.n.id, doubleClick);
+      }
+    }
     if (d.kind === 'link') {
       $$('.fport.hot').forEach(x => x.classList.remove('hot'));
       const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.fport');
@@ -617,6 +681,11 @@ function bindGlobal() {
     if (e.target.closest('#fRunBox .hd')) { S.runOpen = !S.runOpen; $('#fRunBox').innerHTML = runboxHtml(); return; }
     const od = e.target.closest('[data-opendoc]'); if (od) return openDoc(node(od.dataset.opendoc));
     const nt = e.target.closest('[data-nt]'); if (nt) return nodeTool(nt.dataset.nt, node(S.sel));
+    const favorite = e.target.closest('[data-fav]'); if (favorite) {
+      const def = favorite.dataset.fav;
+      S.cubeFavs = S.cubeFavs.includes(def) ? S.cubeFavs.filter(x => x !== def) : [...S.cubeFavs, def];
+      renderSide(); return;
+    }
     const ct = e.target.closest('[data-ct]'); if (ct) { S.catTab = ct.dataset.ct; S.catQ = ''; renderSide(); return; }
     const fo = e.target.closest('[data-folder]'); if (fo) { S.catOpen[fo.dataset.folder] = !S.catOpen[fo.dataset.folder]; renderSide(); return; }
     const it = e.target.closest('[data-item]'); if (it) return addNode(it.dataset.item);
@@ -641,7 +710,7 @@ function bindGlobal() {
       case 'fav': S.fav = !S.fav; renderUI(); toast(S.fav ? 'המארז נוסף למועדפים ⭐' : 'הוסר מהמועדפים'); break;
       case 'save': toast('המארז נשמר בהצלחה ✔'); break;
       case 'catalog': S.panel = S.panel === 'catalog' ? null : 'catalog'; renderUI(); renderSide(); break;
-      case 'quick': say('⚡ <b>הרצה מהירה</b> מיועדת למוצרי מידע: מריצים מארז מוכן עם פרמטרים משלכם, בלי לגעת בקנבס. כאן, במארז שאתם בונים, מריצים עם ה-▶ באמצע הסרגל.'); K.open = true; renderKobi(); break;
+      case 'quick': say('⚡ <b>הרצה מהירה</b> זמינה לכל מארז ששמרתם בתיקייה, ולא רק למוצר מידע ציבורי. אחרי השמירה אפשר להריץ את המארז שוב עם פרמטרים שונים בלי לערוך את הקנבס. כאן, במארז שאתם בונים, מריצים עם ה-▶ באמצע הסרגל.'); K.open = true; renderKobi(); break;
       case 'closePanel': S.panel = null; renderUI(); renderSide(); break;
       case 'closeCubeInfo': S.cubeInfoNode = null; S.cubeInfoView = 'details'; renderUI(); renderSide(); break;
       case 'closeCubeDoc': S.cubeInfoView = 'details'; renderSide(); break;
@@ -740,6 +809,7 @@ async function run(fromStart, stepOnly) {
     if (!$('#builder')) return;
     const rows = rowsOf(n);
     n.status = 'done'; n.count = rows ? rows.length : null; n.ranSig = sig(n); R.done++;
+    if (rows != null && DEFS[n.def].successMessage) toast(`✅ הדמיה מקומית: ${esc(DEFS[n.def].successMessage)} לנמען ${esc(n.params.recipient.trim())}. לא נשלח מידע בפועל.`);
     if (rows == null) warnMissing(n);
     fx('tick'); renderNodes(); $('#fRunBox').innerHTML = runboxHtml();
     if (stepOnly) { R.state = 'paused'; R.elapsed = performance.now() - R.t0; renderUI(); tick(); return; }
@@ -755,13 +825,18 @@ function warnMissing(n) {
   if (n.def === 'group') say(inEdge(n, 'src') ? '📊 בחרו שדה לקיבוץ בחלון הפרמטרים.' : '📊 חברו מקור נתונים לכלי הקיבוץ, ואז בחרו שדה לספירה.', [], 'warn');
   if (n.def === 'compare') say(inEdge(n, 'src') ? '⚖️ "השוואת שדות" צריכה שני שדות ותנאי. לחצו עליה והגדירו.' : '⚖️ חברו ל"השוואת שדות" מקור נתונים (למשל את "כל תוצאות הקובייה" של ה-JOIN).', [], 'warn');
   if (n.def === 'doc') say('📄 קוביית המסמכים צריכה מקור נתונים – חברו אליה את תוצאות ההשוואה.', [], 'warn');
+  if (D(n).kind === 'follow' && n.def !== 'doc') {
+    const missing = [];
+    if (!inEdge(n, 'src')) missing.push('חברו מקור נתונים');
+    if (!n.params.recipient?.trim()) missing.push('הגדירו נמען בפרמטרים');
+    say(`📨 לפני ההפצה: ${missing.join(' וגם ')}.`, [], 'warn');
+  }
 }
 
 /* ================= results ================= */
 function openResults(id) {
   const n = node(id);
   if (!n || n.count == null) { toast('אין עדיין תוצאות – הריצו את המארז ▶'); return; }
-  if (K.open) { K.open = false; K.autoMin = true; renderKobi(); }
   S.results = id; S.resShown = 100; S.resFilters = {}; S.resSel = -1; S.resTab = 'table'; S.panel = null;
   if (!S.viz[id]) S.viz[id] = [];
   const st = $('#fStage').getBoundingClientRect(), v = S.view; v.x = 460 + (st.width - 460) / 2 - (n.x + 157) * v.k; v.y = 70 - n.y * v.k; applyView();
@@ -1053,7 +1128,8 @@ function kobiAction(a, el) {
 function answer(q) {
   const t = q.replace(/[?!.,]/g, '');
   if (/בית חולים|בתי חולים|בריאות/.test(t)) return say('🏥 בארגז החול יש מאגר בתי חולים עם נתוני דוגמה מקומיים בלבד. חברו אותו ל"ערים בישראל" לפי עיר, ואז קבצו לפי מחוז כדי להשוות את פיזור המוסדות.');
-  if (/union|איחוד/.test(t) || (/הבדל/.test(t) && /join/.test(t))) return say('🔗 <b>JOIN</b> מתאים רשומות משתי קוביות לפי מפתח משותף ומחזיר רק התאמות, עם העמודות משני הצדדים. ➕ <b>UNION</b> מצרף את הרשומות של שתי קוביות בעלות מבנה דומה לרשימה אחת ומסיר רשומות זהות. JOIN מוסיף עמודות לרשומה; UNION מוסיף רשומות לרשימה.');
+  if (/union|יוניאון|יוניון|איחוד/i.test(t) || (/הבדל/i.test(t) && /join|גויין|ג'וין|ג׳וין/i.test(t))) return say('🔗 <b>JOIN</b> מתאים רשומות משתי קוביות לפי מפתח משותף ומחזיר רק התאמות, עם העמודות משני הצדדים. ➕ <b>UNION</b> מצרף את הרשומות של שתי קוביות בעלות מבנה דומה לרשימה אחת ומסיר רשומות זהות. JOIN מוסיף עמודות לרשומה; UNION מוסיף רשומות לרשימה.');
+  if (/הפצ|מייל|צ.?אט|קארגו|מערכת זן/.test(t)) return say('📤 בחרו ב"טיפולי המשך" את ערוץ ההפצה הרצוי, חברו אליו את תוצאות הקובייה, לחצו פעמיים כדי להגדיר נמען בפרמטרים והריצו. זו הדמיה מקומית בלבד – לא נשלח מידע בפועל למייל או למערכות ברשת הסגורה.');
   if (/אזור|גיאוגר|פוליגון|רמת הגולן/.test(t)) return say('🗺️ ישות <b>אזור גיאוגרפי (פוליגון)</b> היא ערך נבחר, למשל "צפון" או "רמת הגולן". חברו את הפלט שלה לקלט "פוליגון / אזור" בקוביית "ערים בישראל"; הקובייה תחזיר רק יישובים ששייכים לאזור שנבחר.');
   if (/תג ירוק|מספר רשומות|מספר הרשומות|ספירה|הגיוני/.test(t)) return say('🔢 התג הירוק מציג את סך הרשומות. השוו אותו למספר הכולל שמופיע בתחתית מסך התוצאות, ולא רק לשורות שמוצגות כרגע; אם סיננתם את הטבלה, בדקו גם את הכיתוב "מסונן מתוך". סינון אמור להקטין או להשאיר את הכמות; JOIN לפי שדה לא ייחודי עלול להכפיל שורות; UNION מסיר כפילויות; וקיבוץ מציג שורה לכל קבוצה, עם מספר הרשומות בעמודת הספירה.');
   if (S.mission === 'sandbox' && /מה עושים|עכשיו|תקוע|עזרה|רמז/.test(t)) return say('🧪 בחרו תרחיש בכרטיסים שבמסך ארגז החול, או הוסיפו קוביות מהקטלוג ונסו שאלה משלכם. אחרי חיבור הכלים לחצו ▶, בדקו את התגים הירוקים ופתחו "מסך התוצאות".');

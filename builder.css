@@ -108,7 +108,7 @@
 .fbtns.left .fbtn{border-radius:0 24px 24px 0}
 .fbtn .bi{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--fteal2)}
 .fbtn.icononly{padding:0 6px}
-#fAllRes{position:absolute;bottom:0;left:50%;transform:translateX(-50%);background:#1d2238;color:#fff;font-weight:600;padding:7px 16px;border-radius:6px 6px 0 0;border:0;z-index:21;font-size:12px;display:flex;gap:6px;align-items:center;cursor:pointer}
+#fAllRes{position:absolute;bottom:0;left:50%;transform:translateX(-50%);background:#1d2238;color:#fff;font-weight:600;padding:7px 16px;border-radius:6px 6px 0 0;border:0;z-index:60;font-size:12px;display:flex;gap:6px;align-items:center;cursor:pointer}
 
 /* side panels */
 .fside{position:absolute;top:0;right:0;bottom:0;width:380px;background:#fff;border-right:1px solid var(--fline);box-shadow:-6px 0 16px #00000010;z-index:30;display:flex;flex-direction:column}
@@ -136,6 +136,9 @@
 .citem:hover{border-color:var(--fteal2)}
 .citem .nm{flex:1}
 .citem .new{background:#ffc800;color:#4b3900;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:800}
+.cstar{width:26px;height:26px;display:grid;place-items:center;flex:none;border:0;border-radius:4px;padding:0;background:transparent;color:#b8bec9;cursor:pointer}
+.cstar:hover,.cstar.on{color:#f5b400}
+.cstar.on svg{fill:#f5b400}
 .csub{margin:0 30px 10px 14px}
 .cnone{margin:20px 16px;text-align:center;color:#777;line-height:1.7}
 .fbtn-p{background:var(--fteal2);color:#fff;border:0;border-radius:6px;padding:7px 14px;font-weight:600;cursor:pointer}

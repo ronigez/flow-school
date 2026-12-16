@@ -62,7 +62,7 @@ const ACH = [
   { id: 'u1', em: '📊', t: 'קורא טבלאות', d: 'סיימו את יחידה 1', ok: () => UNITS[0].lessons.every(l => isDone(l.id)) },
   { id: 'cube', em: '🧊', t: 'בונה קוביות', d: 'השלימו את התרגול "הקובייה הראשונה"', ok: () => isDone('u2l4') },
   { id: 'perfect', em: '💎', t: 'מושלם!', d: 'סיימו שיעור בלי אף טעות', ok: () => P.perfect >= 1 },
-  { id: 'join', em: '🔗', t: 'אמן ה-JOIN', d: 'סיימו את יחידה 4', ok: () => UNITS[3].lessons.every(l => isDone(l.id)) },
+  { id: 'join', em: '🔗', t: 'אמן ה-JOIN', d: 'סיימו את יחידה 3', ok: () => UNITS.find(u => u.id === 'u4').lessons.every(l => isDone(l.id)) },
   { id: 'xp100', em: '⚡', t: '100 XP', d: 'צברו 100 נקודות ניסיון', ok: () => P.xp >= 100 },
   { id: 'streak', em: '🔥', t: 'על הגל', d: 'רצף של 3 ימים', ok: () => P.streak >= 3 },
   { id: 'final', em: '🏆', t: 'בונה מארזים מוסמך', d: 'השלימו את פרויקט הגמר', ok: () => isDone('u6l1') }
@@ -158,7 +158,7 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => { if (e.target.id === 'pName') { P.name = e.target.value; save(); renderRail(); } });
 function lessonPop(btn) {
   $('.pop')?.remove();
-  const l = ALL.find(x => x.id === btn.dataset.lesson), u = l.unit, i = u.lessons.indexOf(l);
+  const l = ALL.find(x => x.id === btn.dataset.lesson), u = l.unit, i = u.lessons.findIndex(x => x.id === l.id);
   const r = btn.getBoundingClientRect();
   const d = document.createElement('div'); d.className = 'pop';
   const open = unlocked(l.id);
