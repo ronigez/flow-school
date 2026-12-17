@@ -10,7 +10,7 @@ const ALL = UNITS.flatMap(u => u.lessons.map(l => ({ ...l, unit: u })));
 const KEY = 'flowAcademy.v1';
 const localDay = d => { const dt = d instanceof Date ? d : new Date(d); return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`; };
 const today = () => localDay(new Date());
-let P = { done: {}, xp: 0, xpDay: {}, streak: 0, lastDay: null, hearts: 5, unlockAll: true, sound: true, name: '', perfect: 0 };
+let P = { done: {}, xp: 0, xpDay: {}, streak: 0, lastDay: null, hearts: 5, unlockAll: true, sound: true, name: '', perfect: 0, welcomeSeen: false };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) P = { ...P, ...s }; } catch (e) { }
 if (!P.unlockChosen) P.unlockAll = true;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { } };
@@ -69,13 +69,13 @@ const ACH = [
 ];
 
 /* ================= shell ================= */
-let page = 'learn';
+let page = 'learn', welcomeStep = 0, welcomePositionHandler = null;
 const SANDBOX_SCENARIOS = [
-  { id: 'welfare-district', domain: 'רווחה וחברה', title: 'הצלבה רב-שלבית', question: 'באיזה מחוז גרים האנשים המוכרים לרווחה עם חסמים תפקודיים?', components: 'מצב אישי - משרד הרווחה (סינון סטטוס) → JOIN עם ערים בישראל לפי עיר מגורים → סינון וקיבוץ לפי מחוז → גרף עמודות.', success: 'אחרי הסינון וה-JOIN אמורות להישאר 4 רשומות; בקיבוץ יופיעו 2 במחוז חיפה, 1 במרכז ו-1 בדרום.' },
-  { id: 'join-key-trap', domain: 'אוכלוסייה ומשרדי ממשלה', title: 'מלכודת מפתח החיבור', question: 'מה ההבדל בתוצאה כשמחברים רווחה ועלייה לפי תעודת זהות לעומת עיר מגורים?', components: 'מצב אישי - משרד הרווחה + נתונים אישיים - משרד העלייה; בנו שני JOIN-ים, אחד לפי תעודת זהות ואחד לפי עיר מגורים.', success: 'JOIN לפי תעודת זהות מחזיר 5 התאמות; לפי עיר מגורים יתקבלו 22 שורות בגלל התאמות רבות באותה עיר. בדקו את התגים ואת הטבלאות.' },
-  { id: 'geo-filter', domain: 'גיאוגרפיה', title: 'סינון גיאוגרפי', question: 'אילו יישובים נמצאים באזור הצפון או רמת הגולן?', components: 'ישות אזור גיאוגרפי (פוליגון) → קלט פוליגון / אזור בקוביית ערים בישראל.', success: 'בחירה ברמת הגולן תחזיר את קצרין ומבוא חמה; בחירה בצפון תחזיר גם את חיפה.' },
-  { id: 'flight-diversions', domain: 'תעופה אזרחית', title: 'חקירת טיסות מתקדמת', question: 'אילו חברות תעופה חוו הכי הרבה הסטות טיסה?', components: 'נחיתות בפועל + נתיבי טיסות → JOIN לפי מזהה טיסה → השוואת שדות: יעד מתוכנן שונה משדה נחיתה בפועל → קיבוץ וגרף לפי חברת תעופה.', success: 'בטבלה יישארו רק טיסות שבהן היעד המתוכנן שונה מהנחיתה בפועל; סכום הספירות בקבוצות שווה למספר ההסטות בתג הירוק.' },
-  { id: 'hospital-districts', domain: 'בריאות', title: 'בתי חולים לפי מחוז', question: 'באיזה מחוז נמצאים הכי הרבה בתי חולים במאגר?', components: 'בתי חולים בישראל + ערים בישראל → JOIN לפי עיר → סינון וקיבוץ לפי מחוז → גרף עמודות.', success: 'התג של ה-JOIN יציג 7 מוסדות; הספירות לפי מחוז יהיו 2 בחיפה, 2 בדרום, 2 במרכז ו-1 בצפון, וביחד 7.' }
+  { id: 'welfare-district', domain: 'רווחה וחברה', title: 'הצלבה רב-שלבית', question: 'באיזה מחוז גרים האנשים המוכרים לרווחה עם חסמים תפקודיים?', components: 'מצב אישי - משרד הרווחה (סינון סטטוס) → JOIN עם ערים בישראל לפי עיר מגורים → סינון וקיבוץ לפי מחוז → גרף עמודות.', success: 'אחרי הסינון וה-JOIN אמורות להישאר 4 רשומות; בקיבוץ יופיעו 2 במחוז חיפה, 1 במרכז ו-1 בדרום.', guide: ['בקטלוג ← מאגרים ← משרד הרווחה, הוסיפו את "מצב אישי - משרד הרווחה".', 'לחצו פעמיים על הקובייה. בשדה "סטטוס אישי" בחרו "חסמים תפקודיים".', 'הוסיפו את "ערים בישראל" ואת JOIN. חברו את "כל תוצאות הקובייה" של שתי הקוביות לשני קלטי ה-JOIN.', 'בפרמטרי JOIN בחרו "עיר מגורים" בצד רווחה ו"שם היישוב" בצד הערים. השדות לא חייבים להיות באותו שם.', 'הוסיפו "סינון וקיבוץ נתונים", חברו את תוצאות ה-JOIN ובחרו "מחוז". הריצו ובדקו: 4 רשומות לפני הקיבוץ, ואחריו 2 בחיפה, 1 במרכז ו-1 בדרום.'] },
+  { id: 'join-key-trap', domain: 'אוכלוסייה ומשרדי ממשלה', title: 'מלכודת מפתח החיבור', question: 'מה ההבדל בתוצאה כשמחברים רווחה ועלייה לפי תעודת זהות לעומת עיר מגורים?', components: 'מצב אישי - משרד הרווחה + נתונים אישיים - משרד העלייה; בנו שני JOIN-ים, אחד לפי תעודת זהות ואחד לפי עיר מגורים.', success: 'JOIN לפי תעודת זהות מחזיר 5 התאמות; לפי עיר מגורים יתקבלו 22 שורות בגלל התאמות רבות באותה עיר. בדקו את התגים ואת הטבלאות.', guide: ['הוסיפו את "מצב אישי - משרד הרווחה" ואת "נתונים אישיים - משרד העלייה".', 'הוסיפו JOIN ראשון וחברו אליו את שתי הקוביות דרך "כל תוצאות הקובייה". בחרו "תעודת זהות" בשני הצדדים.', 'הוסיפו JOIN שני וחברו אליו שוב את אותן קוביות. הפעם בחרו "עיר מגורים" בשני הצדדים.', 'הריצו את המארז והשוו את התג הירוק ואת הטבלה: לפי תעודת זהות צפויות 5 התאמות, ולפי עיר מגורים 22.', 'המספר גדל לפי עיר כי אנשים רבים מאותה עיר מצטלבים זה עם זה; זו דוגמה למפתח חיבור שאינו ייחודי.'] },
+  { id: 'geo-filter', domain: 'גיאוגרפיה', title: 'סינון גיאוגרפי', question: 'אילו יישובים נמצאים בצפון, ומה משתנה כשמצמצמים לרמת הגולן?', components: 'ישות אזור גיאוגרפי (פוליגון) → קלט פוליגון / אזור בקוביית ערים בישראל. רמת הגולן היא תת־אזור בצפון.', success: 'צפון כולל את חיפה, קצרין ומבוא חמה; בחירה ברמת הגולן תחזיר רק את קצרין ומבוא חמה.', guide: ['הוסיפו את "ערים בישראל" מתוך מאגרים ואת "אזור גיאוגרפי (פוליגון)" מתוך ישויות.', 'לחצו פעמיים על ישות האזור ובחרו "צפון" או "רמת הגולן".', 'חברו את נקודת הפלט של הישות לקלט "פוליגון / אזור" בקוביית הערים.', 'הריצו. צפון מחזיר את חיפה, קצרין ומבוא חמה; רמת הגולן מחזירה רק את קצרין ומבוא חמה.', 'אם רק בחרתם אזור ולא חיברתם אותו לקלט הפוליגון, הקובייה עדיין לא מסוננת.'] },
+  { id: 'flight-diversions', domain: 'תעופה אזרחית', title: 'חקירת טיסות מתקדמת', question: 'אילו חברות תעופה חוו הכי הרבה הסטות טיסה?', components: 'נחיתות בפועל + נתיבי טיסות → JOIN לפי מזהה טיסה → השוואת שדות: יעד מתוכנן שונה משדה נחיתה בפועל → קיבוץ וגרף לפי חברת תעופה.', success: 'בטבלה יישארו רק טיסות שבהן היעד המתוכנן שונה מהנחיתה בפועל; סכום הספירות בקבוצות שווה למספר ההסטות בתג הירוק.', guide: ['הוסיפו "נחיתות בפועל" ו"נתיבי טיסות" מתיקיית רשות שדות התעופה.', 'הוסיפו JOIN, חברו אליו את שתי הקוביות ובחרו "מזהה טיסה" בשני הצדדים.', 'הוסיפו "השוואת שדות" וחברו אליה את תוצאות ה-JOIN. בחרו "יעד מתוכנן", תנאי "שונה מ", ו"שדה נחיתה בפועל".', 'הוסיפו "סינון וקיבוץ נתונים", חברו את תוצאות ההשוואה ובחרו "חברת תעופה".', 'הריצו ובדקו בטבלה ובגרף. מספר הרשומות אחרי ההשוואה הוא מספר ההסטות; סכום הקבוצות אמור להיות זהה.'] },
+  { id: 'hospital-districts', domain: 'בריאות', title: 'בתי חולים לפי מחוז', question: 'באיזה מחוז נמצאים הכי הרבה בתי חולים במאגר?', components: 'בתי חולים בישראל + ערים בישראל → JOIN לפי עיר → סינון וקיבוץ לפי מחוז → גרף עמודות.', success: 'התג של ה-JOIN יציג 7 מוסדות; הספירות לפי מחוז יהיו 2 בחיפה, 2 בדרום, 2 במרכז ו-1 בצפון, וביחד 7.', guide: ['הוסיפו "בתי חולים בישראל" ואת "ערים בישראל".', 'הוסיפו JOIN וחברו את "כל תוצאות הקובייה" של שתי הקוביות.', 'בפרמטרי JOIN בחרו "עיר" מבתי החולים ו"שם היישוב" מהערים.', 'הריצו וודאו שה-JOIN מחזיר 7 מוסדות.', 'הוסיפו קיבוץ, חברו את ה-JOIN ובחרו "מחוז". בדקו שהסכום של הקבוצות הוא 7.'] }
 ];
 function renderSide() {
   const nav = [['learn', '🏠', 'המסלול'], ['glossary', '📖', 'מילון מושגים'], ['sandbox', '🧪', 'ארגז חול'], ['league', '🏅', 'ליגה'], ['ach', '🎖️', 'הישגים'], ['profile', '👤', 'פרופיל']];
@@ -106,7 +106,7 @@ function render() {
   else if (page === 'ach') m.innerHTML = `<div class="page"><h1>🎖️ הישגים</h1><p class="sub">${ACH.filter(a => a.ok()).length} מתוך ${ACH.length} הושגו</p>${ACH.map(a => `<div class="ach ${a.ok() ? 'got' : ''}"><div class="b">${a.em}</div><div><h4>${a.t}</h4><div style="color:#777">${a.d}</div></div>${a.ok() ? '<span style="margin-right:auto;color:var(--green-d);font-weight:800">✓ הושג</span>' : ''}</div>`).join('')}</div>`;
   else if (page === 'league') m.innerHTML = `<div class="page" style="text-align:center"><div style="font-size:70px">🏅</div><h1>ליגת הקוביות</h1><p class="sub">צברו XP בשיעורים כדי לעלות בטבלה. 3 הראשונים עולים לליגת היהלום 💎</p><div class="card" style="max-width:440px;margin:0 auto;text-align:right">${leagueHtml()}</div></div>`;
   else if (page === 'sandbox') m.innerHTML = `<div class="page" style="text-align:center">${MASCOT('happy', 120)}<h1>🧪 ארגז חול</h1><p class="sub">תרגלו שאלות מעולמות הרווחה, השירותים החברתיים, הבריאות, הגיאוגרפיה והתעופה האזרחית. בחרו תרחיש או פתחו קנבס ריק; אין ציונים ואין לבבות. כל נתוני התרגול זמינים מקומית גם ללא אינטרנט.</p><button class="btn" data-act="sandbox">פתיחת קנבס ריק</button>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;text-align:right;margin-top:28px">${SANDBOX_SCENARIOS.map(s => `<article class="card" style="margin:0;height:100%;display:flex;flex-direction:column;align-items:flex-start"><h3 style="margin-top:0">🧪 ${esc(s.title)}</h3><span style="display:inline-block;background:#e3f4f5;color:#2a8f97;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:700">${esc(s.domain)}</span><p><b>השאלה העסקית:</b> ${esc(s.question)}</p><p><b>קוביות וכלים:</b> ${esc(s.components)}</p><p><b>איך תדעו שהצליח?</b> ${esc(s.success)}</p><button class="btn" style="margin-top:auto" data-act="sandbox" data-scenario="${s.id}">תרגול התרחיש</button></article>`).join('')}</div></div>`;
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;text-align:right;margin-top:28px">${SANDBOX_SCENARIOS.map(s => `<article class="card" style="margin:0;height:100%;display:flex;flex-direction:column;align-items:flex-start"><h3 style="margin-top:0">🧪 ${esc(s.title)}</h3><span style="display:inline-block;background:#e3f4f5;color:#2a8f97;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:700">${esc(s.domain)}</span><p><b>השאלה העסקית:</b> ${esc(s.question)}</p><p><b>קוביות וכלים:</b> ${esc(s.components)}</p><p><b>איך תדעו שהצליח?</b> הריצו את המארז, בדקו את התג הירוק ואת הטבלה או הגרף, והשוו למסקנה שלכם. קובי יבדוק את התשובה בלי לחשוף את הפתרון; בקשו ממנו דרך לפתרון רק אם תרצו.</p><button class="btn" style="margin-top:auto" data-act="sandbox" data-scenario="${s.id}">תרגול התרחיש</button></article>`).join('')}</div></div>`;
   else if (page === 'profile') m.innerHTML = `<div class="page"><h1>👤 פרופיל</h1><p class="sub">ההתקדמות נשמרת בדפדפן הזה בלבד.</p>
     <div class="card"><h3>השם שלכם</h3><input id="pName" value="${esc(P.name)}" placeholder="השם שיופיע בתעודה ובליגה" style="width:100%;height:44px;border:2px solid #e5e5e5;border-radius:12px;padding:0 12px;font-family:inherit;font-size:16px"></div>
     <div class="card"><h3>הגדרות</h3><label style="display:flex;gap:10px;align-items:center;margin-bottom:12px;font-size:15px"><input type="checkbox" id="pSound" ${P.sound ? 'checked' : ''}> צלילים</label>
@@ -118,7 +118,7 @@ function pathHtml() {
   const cur = current();
   const offs = [0, 55, 85, 55, 0, -55, -85, -55];
   let k = 0;
-  return `<div class="path">${UNITS.map((u, ui) => {
+  return `<div class="path"><div class="card" style="max-width:760px;margin:18px auto 28px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;text-align:right"><div><h3 style="margin:0 0 6px">🧪 רוצים להתנסות בלי ציון?</h3><div style="color:#666;line-height:1.5">בארגז החול תמצאו תרחישים מודרכים וקנבס פתוח. הוא זמין גם בלי אינטרנט.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-act="welcome-open">סיור היכרות</button><button class="btn" data-nav="sandbox">לארגז החול</button></div></div>${UNITS.map((u, ui) => {
     const nodes = u.lessons.map((l, li) => {
       const done = isDone(l.id), open = unlocked(l.id), isCur = cur && cur.id === l.id;
       const off = offs[k++ % offs.length];
@@ -131,11 +131,13 @@ function pathHtml() {
     return `<div class="unit" style="background:${u.color}"><span style="font-size:34px">${u.emoji}</span><div class="t"><small>${u.sub}</small><b>${u.title}</b></div><button class="guide" data-guide="${u.id}">📘 מדריך</button></div>
       <div class="nodes"><div class="mascot-side" style="${side};top:40px">${MASCOT(ui === UNITS.length - 1 ? 'party' : ['happy', 'think'][ui % 2], 110)}</div>${nodes}</div>`;
   }).join('')}
-  <div style="text-align:center;margin-top:50px;color:#aaa;font-weight:700">🎓 בסוף המסלול: תעודת "בונה מארזים מוסמך"</div></div>`;
+  <div style="text-align:center;margin-top:50px;color:#aaa;font-weight:700">🎓 בסוף המסלול: תעודת סיום לימודית</div></div>`;
 }
 
 /* ================= global clicks ================= */
 document.addEventListener('click', e => {
+  const welcome = $('#modal');
+  if (welcome?.dataset.onboarding && welcome.dataset.welcomeTarget && e.target.closest(welcome.dataset.welcomeTarget)) finishWelcomeTour();
   const n = e.target.closest('[data-nav]'); if (n) return go(n.dataset.nav);
   const pop = $('.pop'); if (pop && !e.target.closest('.pop') && !e.target.closest('[data-lesson]')) pop.remove();
   const l = e.target.closest('[data-lesson]'); if (l) return lessonPop(l);
@@ -143,13 +145,21 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act;
   if (act === 'start') { $('.pop')?.remove(); startLesson(ALL.find(x => x.id === a.dataset.id)); }
+  if (act === 'welcome-open') { welcomeStep = 0; return showWelcomeTour(); }
+  if (act === 'welcome-next') { welcomeStep = Math.min(welcomeStep + 1, 2); return showWelcomeTour(); }
+  if (act === 'welcome-back') { welcomeStep = Math.max(welcomeStep - 1, 0); return showWelcomeTour(); }
+  if (act === 'welcome-course') { return finishWelcomeTour(); }
+  if (act === 'welcome-sandbox') { finishWelcomeTour(); return go('sandbox'); }
   if (act === 'sandbox') {
     const scenario = SANDBOX_SCENARIOS.find(s => s.id === a.dataset.scenario);
     window.FA_BUILDER.open('sandbox', () => { }, scenario);
   }
   if (act === 'reset') confirmBox('לאפס את כל ההתקדמות?', 'כל השיעורים, ה-XP וההישגים יימחקו.', 'כן, לאפס', () => { try { localStorage.removeItem(KEY); } catch (er) { } location.reload(); });
   if (act === 'cert') certificate();
-  if (act === 'closeModal') $('#modal')?.remove();
+  if (act === 'closeModal') {
+    if ($('#modal')?.dataset.onboarding) return finishWelcomeTour();
+    $('#modal')?.remove();
+  }
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'pSound') { P.sound = e.target.checked; save(); }
@@ -173,8 +183,58 @@ function modal(html, w = 560) {
   const m = document.createElement('div'); m.id = 'modal';
   m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:70;display:grid;place-items:center;padding:20px';
   m.innerHTML = `<div style="background:#fff;border-radius:20px;max-width:${w}px;width:100%;max-height:88vh;overflow:auto;padding:26px;position:relative"><button data-act="closeModal" style="position:absolute;left:14px;top:12px;border:0;background:none;font-size:22px;color:#aaa">✕</button>${html}</div>`;
-  m.addEventListener('click', e => { if (e.target === m) m.remove(); });
+  m.addEventListener('click', e => {
+    if (e.target !== m) return;
+    if (m.dataset.onboarding) finishWelcomeTour();
+    else m.remove();
+  });
   document.body.appendChild(m);
+}
+function showWelcomeTour() {
+  clearWelcomeSpotlight();
+  const steps = [
+    { title: 'מסלול הלמידה', body: 'כאן חוזרים למסלול השיעורים. אפשר ללמוד לפי הסדר, לפתוח מדריכים ולחזור לתרגולים בכל זמן.', target: '#side [data-nav="learn"]' },
+    { title: 'ארגז החול', body: 'הכפתור הזה פותח תרגול חופשי עם תרחישים מודרכים. אפשר לגרור קוביות, לחבר ביניהן ולהריץ בלי ציון או לבבות.', target: '#main [data-nav="sandbox"]' },
+    { title: 'מתרגלים בקנבס', body: 'כאן מתחיל תרגול הקובייה הראשונה: פותחים את השיעור, גוררים קוביות לקנבס, מחברים קלטים ומריצים. התג הירוק וטבלת התוצאות עוזרים לבדוק שהצלחתם.', target: '#main [data-lesson="u2l4"]' }
+  ];
+  const step = steps[welcomeStep];
+  modal(`<div style="text-align:right"><div style="color:var(--teal-d);font-weight:800;margin-bottom:8px">היכרות עם FLOW · ${welcomeStep + 1} מתוך ${steps.length}</div><h2 style="margin:0 0 12px">${step.title}</h2><p style="font-size:16px;line-height:1.7;color:#555;margin:0 0 22px">${step.body}</p><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">${welcomeStep ? '<button class="btn ghost" data-act="welcome-back">חזרה</button>' : '<span></span>'}${welcomeStep < steps.length - 1 ? '<button class="btn ghost" data-act="welcome-course">דלגו למסלול</button><button class="btn" data-act="welcome-next">הבא</button>' : '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-act="welcome-course">התחילו במסלול</button><button class="btn" data-act="welcome-sandbox">פתחו את ארגז החול 🧪</button></div>'}</div></div>`, 600);
+  const overlay = $('#modal'), panel = overlay.firstElementChild;
+  overlay.dataset.onboarding = 'true';
+  overlay.dataset.welcomeTarget = step.target;
+  overlay.style.cssText = 'position:fixed;inset:0;background:transparent;z-index:70;padding:0;display:block;pointer-events:none';
+  panel.style.cssText += ';position:fixed;left:50%;transform:translateX(-50%);width:min(600px,calc(100vw - 32px));z-index:2;pointer-events:auto';
+  const spotlight = document.createElement('div');
+  spotlight.id = 'welcomeSpotlight';
+  spotlight.style.cssText = 'position:fixed;z-index:1;pointer-events:none;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.72),0 0 0 5px rgba(255,255,255,.28),0 0 22px rgba(255,255,255,.75);transition:top .18s,left .18s,width .18s,height .18s';
+  overlay.appendChild(spotlight);
+  const target = $(step.target);
+  if (!target) throw new Error(`Welcome tour target not found: ${step.target}`);
+  target.scrollIntoView({ block: 'center', inline: 'nearest' });
+  welcomePositionHandler = () => {
+    const r = target.getBoundingClientRect(), pad = 8;
+    spotlight.style.top = `${Math.max(4, r.top - pad)}px`;
+    spotlight.style.left = `${Math.max(4, r.left - pad)}px`;
+    spotlight.style.width = `${Math.max(0, Math.min(innerWidth - 8, r.width + pad * 2))}px`;
+    spotlight.style.height = `${Math.max(0, Math.min(innerHeight - 8, r.height + pad * 2))}px`;
+    const h = panel.getBoundingClientRect().height;
+    const enoughBelow = innerHeight - r.bottom >= h + 24;
+    const enoughAbove = r.top >= h + 24;
+    const top = enoughBelow ? r.bottom + 16 : enoughAbove ? r.top - h - 16 : r.top > innerHeight / 2 ? 12 : innerHeight - h - 12;
+    panel.style.top = `${Math.max(12, Math.min(innerHeight - h - 12, top))}px`;
+  };
+  welcomePositionHandler();
+  window.addEventListener('resize', welcomePositionHandler);
+  document.addEventListener('scroll', welcomePositionHandler, true);
+}
+function clearWelcomeSpotlight() {
+  if (!welcomePositionHandler) return;
+  window.removeEventListener('resize', welcomePositionHandler);
+  document.removeEventListener('scroll', welcomePositionHandler, true);
+  welcomePositionHandler = null;
+}
+function finishWelcomeTour() {
+  clearWelcomeSpotlight(); P.welcomeSeen = true; save(); $('#modal')?.remove();
 }
 function guide(u) {
   modal(`<div style="display:flex;gap:14px;align-items:center;margin-bottom:12px"><span style="font-size:44px">${u.emoji}</span><div><div style="color:${u.dark};font-weight:800">${u.sub} · מדריך</div><h2 style="margin:2px 0">${u.title}</h2></div></div>
@@ -300,10 +360,12 @@ function outOfHearts() {
 }
 function certificate() {
   const d = new Date().toLocaleDateString('he-IL');
-  modal(`<div class="cert">${MASCOT('party', 90)}<div style="font-weight:800;color:var(--gold-d);letter-spacing:1px">FLOW אקדמי</div><h2>תעודת בונה מארזים מוסמך</h2><p style="font-size:16px">מוענקת בזאת ל</p>
-    <input id="certName" value="${esc(P.name)}" placeholder="הקלידו את שמכם"><p style="font-size:15px;line-height:1.7;margin-top:18px">על השלמת המסלול: טבלאות ומזהים, קוביות ופרמטרים, ישויות, <b>JOIN</b>, בניית מארז והפקת תובנה. פרויקט הגמר משתמש בדוגמה של <b>תעופה אזרחית</b>; בארגז החול תרגלתם גם נתוני רווחה, אוכלוסייה, בריאות וגיאוגרפיה.</p>
-    <p style="color:#777">${d} · ⚡ ${P.xp} XP</p><button class="btn gold" onclick="window.print()">🖨️ הדפסה</button></div>`, 700);
-  $('#certName').oninput = e => { P.name = e.target.value; save(); };
+  modal(`<div class="cert">${MASCOT('party', 90)}<div class="cert-kicker">FLOW אקדמי · תעודת סיום לימודית</div><h2>בונה ובונת מארזים ב-FLOW</h2><div class="cert-seal">🏆</div><p style="font-size:16px">מוענקת בזאת ל</p>
+    <input id="certName" value="${esc(P.name)}" placeholder="הקלידו את שמכם"><span id="certNamePrint" class="cert-name-print">${esc(P.name || 'שם הלומד/ת')}</span>
+    <p style="font-size:15px;line-height:1.7;margin-top:22px">על השלמת מסלול הלמידה והיכרות מעשית עם טבלאות ומזהים, קוביות ופרמטרים, ישויות, <b>JOIN</b>, בניית מארז והפקת תובנה. פרויקט הגמר מתרגל תעופה אזרחית, ובארגז החול אפשר להמשיך להתנסות בנתוני רווחה, אוכלוסייה, בריאות וגיאוגרפיה.</p>
+    <p style="font-size:12px;color:#888">תעודת הוקרה לימודית · אינה הסמכה מקצועית</p><div class="cert-foot"><span>${d}</span><span>⚡ ${P.xp} XP</span></div>
+    <div class="cert-actions"><button class="btn gold" onclick="window.print()">🖨️ הדפסת התעודה</button></div></div>`, 700);
+  $('#certName').oninput = e => { P.name = e.target.value; $('#certNamePrint').textContent = e.target.value || 'שם הלומד/ת'; save(); };
   confetti();
 }
 
@@ -435,4 +497,5 @@ const RENDER = {
 };
 
 render();
+if (!P.welcomeSeen) showWelcomeTour();
 })();

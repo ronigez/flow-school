@@ -60,11 +60,13 @@ const ic = (n, s = 16) => `<svg class="i" style="width:${s}px;height:${s}px" ${(
 /* ================= data definitions ================= */
 const LABEL = { fid: 'מזהה טיסה', flight: 'מספר טיסה', airline: 'חברת תעופה', origin: 'שדה מוצא', planned: 'יעד מתוכנן', sched: 'זמן נחיתה מתוכנן', aircraft: 'מטוס (רישום)', actual: 'שדה נחיתה בפועל', landed: 'זמן נחיתה בפועל', ldate: 'תאריך', id: 'תעודת זהות', name: 'שם', country: 'ארץ מוצא', status: 'סטטוס הגירה', wstatus: 'סטטוס אישי', city: 'עיר מגורים', district: 'מחוז', type: 'סוג יישוב', polygon: 'פוליגון / אזור', hospitalId: 'מזהה מוסד', hospital: 'שם בית חולים', careType: 'סוג שירות', beds: 'מספר מיטות', incidentId: 'מזהה אירוע', incidentType: 'סוג אירוע', area: 'אזור', severity: 'רמת טיפול', reportedAt: 'מועד דיווח', stationId: 'מזהה תחנה', station: 'תחנת כיבוי והצלה', availableTeams: 'צוותים זמינים', count: 'מספר רשומות', value: 'ערך' };
 const FICON = { fid: 'key', flight: 'plane', airline: 'doc', origin: 'pin', planned: 'pin', actual: 'pin', sched: 'clock', landed: 'clock', ldate: 'clock', aircraft: 'doc', id: 'person', name: 'doc', country: 'doc', status: 'doc', wstatus: 'doc', city: 'home', district: 'pin', type: 'doc', polygon: 'pin', hospitalId: 'key', hospital: 'doc', careType: 'doc', beds: 'chart', incidentId: 'key', incidentType: 'home', area: 'pin', severity: 'doc', reportedAt: 'clock', stationId: 'key', station: 'home', availableTeams: 'chart', count: 'chart', value: 'doc' };
-const fld = k => ({ key: k, label: LABEL[k] || k, icon: FICON[k] || 'doc' });
+const fieldLabel = key => typeof key !== 'string' ? '' : key.endsWith('__c2') ? `${LABEL[key.slice(0, -4)] || key.slice(0, -4)} (קובייה 2)` : LABEL[key] || key;
+const fld = k => ({ key: k, label: fieldLabel(k), icon: FICON[k] || 'doc' });
 const strip = rows => rows.map(r => { const o = {}; for (const k in r) if (k[0] !== '_') o[k] = r[k]; return o; });
 const uniq = (rows, k) => [...new Set(rows.map(r => r[k]))].sort((a, b) => String(a).localeCompare(String(b), 'he'));
 const LAND = strip(FL.landed), ROUTE = strip(FL.planned);
 const CITY_POLYGONS = ['צפון', 'מרכז', 'דרום', 'רמת הגולן'];
+const cityPolygonLabel = value => value === 'צפון' ? 'צפון (כולל רמת הגולן)' : value === 'רמת הגולן' ? 'רמת הגולן (תת־אזור בצפון)' : value;
 
 const DEFS = {
   landings: { kind: 'cube', name: 'נחיתות בפועל - מכ"מ אזרחי', icon: 'plane', folder: 'רשות שדות התעופה', rows: () => LAND,
@@ -99,8 +101,8 @@ const DEFS = {
     sections: [['פרטי מוסד', ['hospitalId', 'city']], ['פרטים נוספים', ['careType', 'beds']]] },
   civilIncidents: { kind: 'cube', name: 'אירועי חירום אזרחיים - דוגמה', icon: 'home', folder: 'חירום אזרחי (דוגמה)', rows: () => CIVIL_INCIDENTS.rows,
     desc: 'אירועי חירום אזרחיים מומצאים לתרגול. אין כאן מיקומים מדויקים או נתונים מבצעיים אמיתיים.',
-    ownerName: 'צוות תרגול אזרחי', ownerPhone: '050-000-0006', guide: 'סננו אירועים לפי האזור הגיאוגרפי. נתוני האזור מומצאים ומיועדים לתרגול בלבד.',
-    inputs: ['incidentType', 'area', 'polygon', 'severity'], outputs: ['incidentId', 'incidentType', 'area', 'severity', 'reportedAt'],
+    ownerName: 'צוות תרגול אזרחי', ownerPhone: '050-000-0006', guide: 'סננו אירועים לפי הפוליגון הגיאוגרפי. רמת הגולן היא תת־אזור בצפון; שדה "אזור" מציג את האזור הרחב, ושדה "פוליגון / אזור" מציג את תת־האזור. הנתונים מומצאים ומיועדים לתרגול בלבד.',
+    inputs: ['incidentType', 'area', 'polygon', 'severity'], outputs: ['incidentId', 'incidentType', 'area', 'polygon', 'severity', 'reportedAt'],
     opts: { incidentType: uniq(CIVIL_INCIDENTS.rows, 'incidentType'), area: uniq(CIVIL_INCIDENTS.rows, 'area'), polygon: CITY_POLYGONS, severity: uniq(CIVIL_INCIDENTS.rows, 'severity') },
     sections: [['פרטי אירוע', ['incidentId', 'incidentType', 'severity']], ['אזור', ['area', 'polygon']]] },
   civilStations: { kind: 'cube', name: 'תחנות כיבוי והצלה - דוגמה', icon: 'home', folder: 'חירום אזרחי (דוגמה)', rows: () => CIVIL_STATIONS.rows,
@@ -109,14 +111,14 @@ const DEFS = {
     inputs: ['stationId', 'area'], outputs: ['stationId', 'station', 'area', 'availableTeams'],
     opts: { stationId: uniq(CIVIL_STATIONS.rows, 'stationId'), area: uniq(CIVIL_STATIONS.rows, 'area') },
     sections: [['תחנה ואזור', ['stationId', 'area']], ['משאבים לדוגמה', ['availableTeams']]] },
-  join: { kind: 'tool', name: 'מיזוג תוצאות - JOIN', icon: 'merge', desc: 'מחבר שתי קוביות לפי מפתח משותף. מחזיר רק רשומות שהמפתח שלהן מופיע בשני הצדדים, עם העמודות של שניהם.', ins: [['c1', 'קובייה 1'], ['c2', 'קובייה 2']] },
+  join: { kind: 'tool', name: 'מיזוג תוצאות - JOIN', icon: 'merge', desc: 'משווה בין שדה שנבחר בקובייה 1 לשדה שנבחר בקובייה 2. מחזיר התאמות ורק את השדות שבחרתם להציג מכל קובייה.', ins: [['c1', 'קובייה 1'], ['c2', 'קובייה 2']] },
   union: { kind: 'tool', name: 'איחוד תוצאות - UNION', icon: 'merge', desc: 'מאחד שתי רשימות בעלות מבנה דומה ומסיר רשומות זהות.', ins: [['c1', 'קובייה 1'], ['c2', 'קובייה 2']] },
   group: { kind: 'tool', name: 'סינון וקיבוץ נתונים', icon: 'chart', desc: 'מקבץ רשומות לפי שדה נבחר ומציג את מספר הרשומות בכל קבוצה.', ins: [['src', 'מקור נתונים']] },
   compare: { kind: 'tool', name: 'השוואת שדות', icon: 'compare', desc: 'משווה בין שני שדות באותה שורה ומשאיר רק את השורות שעומדות בתנאי (שווה / שונה).', ins: [['src', 'מקור נתונים']] },
   mail: { kind: 'follow', name: 'הפצה למייל', icon: 'mail', desc: 'הדמיית הפצת תוצאות למייל.', successMessage: 'התוצאות נשלחו למייל בהצלחה', recipientPlaceholder: 'למשל צוות.תעופה@local', ins: [['src', 'מקור נתונים']] },
   chat: { kind: 'follow', name: 'הפצה לצ׳אט המבצעי', icon: 'chat', desc: 'הדמיית הפצת תוצאות לצ׳אט המבצעי.', successMessage: 'ההודעה נשלחה לצ׳אט המבצעי בהצלחה', recipientPlaceholder: 'למשל צוות תפעול', ins: [['src', 'מקור נתונים']] },
-  cargo: { kind: 'follow', name: 'הפצה לקארגו', icon: 'cube', desc: 'הדמיית הפצת תוצאות למערכת קארגו.', successMessage: 'התוצאות נשלחו לקארגו בהצלחה', recipientPlaceholder: 'למשל צוות קארגו', ins: [['src', 'מקור נתונים']] },
-  zan: { kind: 'follow', name: 'הפצה לזן', icon: 'docGen', desc: 'הדמיית הפצת תוצאות למערכת זן.', successMessage: 'התוצאות נשלחו לזן בהצלחה', recipientPlaceholder: 'למשל צוות זן', ins: [['src', 'מקור נתונים']] },
+  cargo: { kind: 'follow', name: 'הפצה לקארגו', icon: 'cube', desc: 'הדמיית הפצת תוצאות לקובץ ולגיליון שנבחרו בקארגו.', successMessage: 'התוצאות נשלחו לקארגו בהצלחה', sheets: [['Sheet1', 'Sheet1'], ['נתונים', 'נתונים'], ['סיכום', 'סיכום']], ins: [['src', 'מקור נתונים']] },
+  zan: { kind: 'follow', name: 'הפצה לזן', icon: 'docGen', desc: 'הדמיית בחירת קובץ יעד במערכת זן והפצת התוצאות אליו.', successMessage: 'התוצאות נשלחו לזן בהצלחה', zenFiles: [['daily-report.xlsx', 'דוח יומי (דוגמה)'], ['flight-ops.xlsx', 'נתוני טיסות (דוגמה)'], ['ops-summary.xlsx', 'סיכום תפעולי (דוגמה)']], ins: [['src', 'מקור נתונים']] },
   doc: { kind: 'follow', name: 'הפקת מסמך', icon: 'docGen', desc: 'טיפול המשך: לוקחת את התוצאות ומפיקה מהן מסמך מסודר – רקע, ממצאים, גרף, פירוט והמלצות.', ins: [['src', 'מקור נתונים']] },
   text: { kind: 'ent', name: 'טקסט', icon: 'textE', desc: 'ישות: ערך טקסט שמזינים ומחברים לשדה קלט.' },
   time: { kind: 'ent', name: 'טווח זמנים', icon: 'clockO', desc: 'ישות: תאריך או טווח תאריכים.' },
@@ -129,9 +131,10 @@ const MISSIONS = {
     title: 'תרגול: הקובייה הראשונה', pkg: 'תרגול - רווחה חיפה', question: 'כמה אנשים <b>המוכרים לרווחה</b> גרים <b>בחיפה</b>?',
     intro: 'היי! 👋 אני קובי, העוזר האישי שלכם בקנבס. זה בדיוק אותו קנבס כמו ב-FLOW. אני אלווה אתכם צעד אחרי צעד – ותמיד אפשר לשאול אותי שאלות כאן למטה.',
     steps: [
-      { t: 'פתחו את "קטלוג הקוביות" והוסיפו את "מצב אישי - משרד הרווחה" (מאגרים ← משרד הרווחה)', hint: 'לחצו על <b>קטלוג הקוביות</b> בצד ימין למעלה, עברו ל"מאגרים", פתחו את התיקייה "משרד הרווחה" ולחצו על הקובייה (או גררו אותה לקנבס).', target: () => catTarget('welfare'), ok: s => has(s, 'welfare') },
-      { t: 'לחצו פעמיים על הקובייה כדי לפתוח את "פרמטרים להרצת הקובייה"', hint: 'לחיצה אחת בוחרת את הקובייה. לחיצה כפולה פותחת מימין את חלון הפרמטרים שלה.', target: () => $('.fn[data-k=welfare]'), auto: () => { const n = has(S, 'welfare'); if (n) select(n.id, true); }, ok: s => (s.sel && node(s.sel)?.def === 'welfare' && s.panel === 'params') || !!has(s, 'welfare')?.params.city },
-      { t: 'בחרו בפרמטר "עיר מגורים" את הערך חיפה', hint: 'בחלון הפרמטרים, תחת "פרטים אישיים", בחרו <b>עיר מגורים = חיפה</b>. פרמטר = מסננת.', target: () => $('[data-pf=city]'), ok: s => has(s, 'welfare')?.params.city === 'חיפה' },
+      { t: 'גררו את "מצב אישי - משרד הרווחה" מהקטלוג אל הקנבס', hint: 'פתחו <b>קטלוג הקוביות</b> ← מאגרים ← משרד הרווחה. גררו את הקובייה ושחררו אותה באזור פנוי בקנבס.', target: () => catTarget('welfare'), ok: s => has(s, 'welfare') && s.flags.dropped?.welfare },
+      { t: 'גררו ישות "טקסט" מהקטלוג אל הקנבס', hint: 'עברו בקטלוג ל"ישויות", וגררו את "טקסט" לאזור פנוי בקנבס. נשתמש בערך שלה כמסנן לעיר.', target: () => catTarget('text'), ok: s => has(s, 'text') && s.flags.dropped?.text },
+      { t: 'פתחו את פרמטרי ישות הטקסט והזינו "חיפה"', hint: 'לחצו פעמיים על ישות הטקסט, הזינו <b>חיפה</b> בשדה הערך ולחצו מחוץ לשדה.', target: () => $('[data-pf=value]'), auto: () => { const n = has(S, 'text'); if (n) select(n.id, true); }, ok: s => has(s, 'text')?.params.value === 'חיפה' },
+      { t: 'חברו את ישות הטקסט לקלט "עיר מגורים"', hint: 'גררו קו מפלט ישות הטקסט אל קלט "עיר מגורים" בקוביית הרווחה. כך הערך עובר לקובייה ומסנן את התוצאות.', target: () => $('.fn[data-k=welfare] .fport[data-p=city][data-d=in]'), ok: () => S.edges.some(e => e.fp === 'value' && e.tp === 'city' && node(e.f)?.def === 'text' && node(e.t)?.def === 'welfare') },
       { t: 'הריצו את המארז ▶', hint: 'לחצו על כפתור ה-▶ הגדול באמצע הסרגל העליון. התג הירוק על הקובייה יראה כמה רשומות חזרו.', target: () => $('[data-u=play]'), ok: s => ranOk(has(s, 'welfare')) },
       { t: 'פתחו את מסך התוצאות של הקובייה', hint: 'לחצו על הקובייה בקנבס כדי לבחור אותה, ואז על <b>מסך התוצאות</b> בצד שמאל – או על הלשונית <b>"כלל תוצאות הקובייה"</b> בתחתית המסך.', target: () => { const n = has(S, 'welfare'); if (n && S.sel !== n.id) select(n.id); return $('[data-u=results]'); }, auto: () => { const n = has(S, 'welfare'); if (n) { S.sel = n.id; openResults(n.id); } }, ok: s => s.results && node(s.results)?.def === 'welfare' }
     ],
@@ -150,7 +153,7 @@ const MISSIONS = {
       { t: 'חזרו ללומדה והמשיכו עם קוביית הדוגמה המקומית', hint: 'לחצו על "המשך עם קוביית הדוגמה". זו קובייה מקומית לתרגול, לא תוצאה של הגשה או פיתוח בכותל.', target: () => $('#continueSample'), ok: s => s.flags.sampleRoutesUnlocked },
       { t: 'הוסיפו את קוביית הדוגמה "נתיבי טיסות"', hint: 'היא זמינה בקטלוג ← מאגרים ← רשות שדות התעופה ומסומנת "דוגמה".', target: () => catTarget('routes'), ok: s => has(s, 'routes') },
       { t: 'הוסיפו "מיזוג תוצאות - JOIN" (כלי עזר) וחברו אליו את "כל תוצאות הקובייה" של שתי הקוביות', hint: 'גררו קו מהעיגול שליד <b>"כל תוצאות הקובייה"</b> (בתחתית כל קובייה) אל "קובייה 1" ו"קובייה 2" של ה-JOIN.', target: () => has(S, 'join') ? $('.fn[data-k=join] .fport[data-d=in]') : catTarget('join'), ok: s => { const j = has(s, 'join'); return j && srcDefs(j).includes('landings') && srcDefs(j).includes('routes'); } },
-      { t: 'בחרו ב-JOIN מפתח חיבור שמזהה <b>טיסה אחת בדיוק</b>', hint: 'לחצו על ה-JOIN. שימו לב: מספר טיסה (LY315) חוזר <b>כל יום</b>... איזה שדה ייחודי לטיסה אחת ביום אחד?', target: () => $('[data-pf=key]'), ok: s => has(s, 'join')?.params.key === 'fid' },
+      { t: 'בחרו שדות פלט ומפתח מתאים בכל צד של ה-JOIN', hint: 'בכל רשימה סמנו אילו שדות להציג. אחר כך בחרו שדה בקובייה 1 ושדה תואם בקובייה 2. שימו לב: "מספר טיסה" חוזר כל יום, לכן בחרו "מזהה טיסה" בשני הצדדים.', target: () => $('[data-pf=key1]'), ok: s => has(s, 'join')?.params.key1 === 'fid' && has(s, 'join')?.params.key2 === 'fid' },
       { t: 'הוסיפו "השוואת שדות" (כלי עזר) וחברו אליו את תוצאות ה-JOIN', hint: 'עכשיו בכל שורה יש גם יעד מתוכנן וגם שדה נחיתה בפועל. כלי ההשוואה ישאיר רק את השורות שבהן הם שונים.', target: () => has(S, 'compare') ? $('.fn[data-k=compare] .fport[data-d=in]') : catTarget('compare'), ok: s => { const c = has(s, 'compare'); return c && srcDefs(c).includes('join'); } },
       { t: 'הגדירו בהשוואה: "יעד מתוכנן" <b>שונה מ</b> "שדה נחיתה בפועל"', hint: 'לחצו על "השוואת שדות" ובחרו: שדה א\' = יעד מתוכנן, תנאי = שונה מ, שדה ב\' = שדה נחיתה בפועל.', target: () => $('[data-pf=a]'), ok: s => { const p = has(s, 'compare')?.params || {}; return p.op === 'ne' && [p.a, p.b].sort().join() === 'actual,planned'; } },
       { t: 'הריצו את המארז ▶', hint: 'ה-JOIN מחבר כמעט 3,000 טיסות – זה ייקח שנייה. 😉', target: () => $('[data-u=play]'), ok: s => ranOk(has(s, 'compare')) },
@@ -167,22 +170,22 @@ const MISSIONS = {
     intro: 'תרגול רשות בסביבה אזרחית בלבד. כל האירועים והמשאבים מומצאים, מסוכמים לפי אזור, ואינם מייצגים מיקומים או נתונים מבצעיים אמיתיים.',
     steps: [
       { t: 'הוסיפו את קוביית "אירועי חירום אזרחיים - דוגמה"', hint: 'בקטלוג ← מאגרים ← תיקיית "חירום אזרחי (דוגמה)". כל הרשומות בקובייה מומצאות.', target: () => catTarget('civilIncidents'), ok: s => has(s, 'civilIncidents') },
-      { t: 'הוסיפו ערך גיאוגרפי ובחרו "רמת הגולן"', hint: 'בקטלוג ← ישויות ← אזור גיאוגרפי (פוליגון). לחצו פעמיים על הערך ובחרו "רמת הגולן".', target: () => has(S, 'geo') ? $('[data-pf=value]') : catTarget('geo'), auto: () => { const n = has(S, 'geo'); if (n) select(n.id, true); }, ok: s => has(s, 'geo')?.params.value === 'רמת הגולן' },
-      { t: 'חברו את הערך הגיאוגרפי לקלט האזור בקוביית האירועים', hint: 'גררו קו מפלט קוביית הערך אל קלט "פוליגון / אזור" בקוביית האירועים.', target: () => $('.fn[data-k=civilIncidents] .fport[data-p=polygon][data-d=in]'), ok: s => S.edges.some(e => e.tp === 'polygon' && node(e.f)?.def === 'geo' && node(e.t)?.def === 'civilIncidents') },
+      { t: 'הוסיפו ערך גיאוגרפי ובחרו "רמת הגולן"', hint: 'בקטלוג ← ישויות ← אזור גיאוגרפי (פוליגון). רמת הגולן היא תת־אזור בצפון. בחירת הערך לבדה עדיין לא מסננת את האירועים.', target: () => has(S, 'geo') ? $('[data-pf=value]') : catTarget('geo'), auto: () => { const n = has(S, 'geo'); if (n) select(n.id, true); }, ok: s => has(s, 'geo')?.params.value === 'רמת הגולן' },
+      { t: 'חברו את האזור הגיאוגרפי לקלט "פוליגון / אזור"', hint: 'גררו קו מפלט ישות האזור אל קלט "פוליגון / אזור" בקוביית האירועים. אחרי החיבור יישארו שני אירועים; בשדה "אזור" הם מסומנים כצפון, ובשדה הפוליגון תראו שהם ברמת הגולן.', target: () => $('.fn[data-k=civilIncidents] .fport[data-p=polygon][data-d=in]'), ok: s => S.edges.some(e => e.tp === 'polygon' && node(e.f)?.def === 'geo' && node(e.t)?.def === 'civilIncidents') },
       { t: 'הוסיפו את קוביית "תחנות כיבוי והצלה - דוגמה"', hint: 'היא באותה תיקייה בקטלוג. הנתונים מסוכמים לפי אזור ומומצאים לצורך התרגול.', target: () => catTarget('civilStations'), ok: s => has(s, 'civilStations') },
       { t: 'הוסיפו JOIN וחברו אליו את שתי הקוביות', hint: 'חברו את "כל תוצאות הקובייה" של האירועים ושל התחנות לשני קלטי ה-JOIN.', target: () => has(S, 'join') ? $('.fn[data-k=join] .fport[data-d=in]') : catTarget('join'), ok: s => { const j = has(s, 'join'); return j && srcDefs(j).includes('civilIncidents') && srcDefs(j).includes('civilStations'); } },
-      { t: 'בחרו "אזור" כמפתח החיבור', hint: 'בשתי הקוביות יש שדה אזור. בחרו בו כדי לצרף את אירועי האזור לתחנה האזורית.', target: () => $('[data-pf=key]'), ok: s => has(s, 'join')?.params.key === 'area' },
-      { t: 'הריצו את המארז ▶', hint: 'הנתונים המקומיים יסננו אירועים ברמת הגולן ויצרפו אליהם את סיכום התחנה בצפון.', target: () => $('[data-u=play]'), ok: s => ranOk(has(s, 'join')) && has(s, 'join').count === 2 },
+      { t: 'בחרו "אזור" בשתי הקוביות כמפתח החיבור', hint: 'בחרו "אזור" בקובייה 1 וגם בקובייה 2. אפשר לחבר גם שדות בעלי שמות שונים, כל עוד הערכים שלהם מתאימים.', target: () => $('[data-pf=key1]'), ok: s => has(s, 'join')?.params.key1 === 'area' && has(s, 'join')?.params.key2 === 'area' },
+      { t: 'הריצו את המארז ▶', hint: 'הנתונים המקומיים יסננו שני אירועים ברמת הגולן ויצרפו אותם לתחנת צפון. זה תקין: הגולן הוא תת־אזור בצפון, ולכן שדה האזור הרחב הוא "צפון".', target: () => $('[data-u=play]'), ok: s => ranOk(has(s, 'join')) && has(s, 'join').count === 2 },
       { t: 'פתחו את תוצאות ה-JOIN ובדקו את הטבלה', hint: 'בדקו שמופיעים שני אירועים ותחנת הדוגמה האזורית.', target: () => { const j = has(S, 'join'); if (j && S.sel !== j.id) select(j.id); return $('[data-u=results]'); }, ok: s => s.results === has(s, 'join')?.id }
     ],
     quiz: [{ q: 'כמה אירועים נשארו אחרי בחירת רמת הגולן?', opts: ['אירוע אחד', 'שני אירועים', 'שלושה אירועים'], a: 1 }],
     value: '🧪 התרגול הושלם! כל הנתונים כאן מומצאים ונועדו ללמידה בלבד; אין להשתמש בהם לקבלת החלטות או כמידע אמיתי.'
   },
-  sandbox: { title: 'ארגז חול', pkg: 'ארגז חול', question: 'קנבס חופשי עם כל הקוביות – כולל טיסות. נסו שאלות משלכם.', intro: 'זה ארגז החול 🧪 כל הקוביות פתוחות. שאלו אותי כל דבר.', steps: [], quiz: [], value: '' }
+  sandbox: { title: 'ארגז חול', pkg: 'ארגז חול', question: 'קנבס חופשי עם כל הקוביות – כולל טיסות. נסו שאלות משלכם.', intro: 'זה ארגז החול 🧪 כל הקוביות פתוחות. שאלו אותי כל דבר.', guide: ['פתחו את "קטלוג הקוביות" והוסיפו קוביות למארז בלחיצה או בגרירה.', 'לחצו פעמיים על הקובייה עצמה כדי להזין פרמטרים. ⓘ פרטי הקובייה מציגים מידע בלבד.', 'חברו פלט לקלט: גררו מהעיגול ליד "כל תוצאות הקובייה" אל עיגול הקלט בכלי הבא.', 'לחצו ▶ להרצה. התג הירוק מראה כמה רשומות חזרו; לחצו על "כל תוצאות הקובייה" כדי לפתוח את הטבלה.'], steps: [], quiz: [], value: '' }
 };
 
 /* ================= state ================= */
-let S, M, onDone, uid = 0, ver = 0;
+let S, M, onDone, uid = 0, ver = 0, suppressHoverTip = false;
 let winMove, winUp, winWheel;
 const cache = new Map();
 const node = id => S.nodes.find(n => n.id === id);
@@ -224,7 +227,7 @@ function rowsOf(n) {
 function inEdge(n, tp) { return S.edges.find(e => e.t === n.id && e.tp === tp); }
 function compute(n) {
   const d = D(n);
-  if (d.kind === 'follow' && n.def !== 'doc' && !n.params.recipient?.trim()) return null;
+  if (d.kind === 'follow' && n.def !== 'doc' && (n.def === 'cargo' ? !n.params.fileUrl?.trim() || !n.params.sheet : n.def === 'zan' ? !n.params.zenFile : !n.params.recipient?.trim())) return null;
   if (d.kind === 'ent') return [{ value: n.params.value || '' }];
   if (d.kind === 'cube') {
     let rows = d.rows();
@@ -240,12 +243,24 @@ function compute(n) {
     return rows;
   }
   if (n.def === 'join') {
-    const a = inEdge(n, 'c1'), b = inEdge(n, 'c2'), k = n.params.key;
-    if (!a || !b || !k) return null;
+    const a = inEdge(n, 'c1'), b = inEdge(n, 'c2');
+    const key1 = n.params.key1 || n.params.key, key2 = n.params.key2 || n.params.key;
+    if (!a || !b || !key1 || !key2) return null;
     const A = rowsOf(node(a.f)), B = rowsOf(node(b.f)); if (!A || !B) return null;
-    const idx = new Map(); B.forEach(r => { const v = r[k]; if (v == null) return; (idx.get(v) || idx.set(v, []).get(v)).push(r); });
+    if (!colsOf(node(a.f)).includes(key1) || !colsOf(node(b.f)).includes(key2)) return null;
+    const projection = joinProjection(n), fields1 = projection.left, fields2 = projection.right;
+    const idx = new Map(); B.forEach(r => { const v = r[key2]; if (v == null) return; (idx.get(v) || idx.set(v, []).get(v)).push(r); });
     const out = [];
-    for (const r of A) { const m = idx.get(r[k]); if (m) for (const x of m) { out.push({ ...r, ...x }); if (out.length > 120000) return out; } }
+    for (const r of A) {
+      const m = idx.get(r[key1]);
+      if (m) for (const x of m) {
+        const row = {};
+        fields1.forEach(k => { row[k] = r[k]; });
+        fields2.forEach((k, i) => { row[projection.rightKeys[i]] = x[k]; });
+        out.push(row);
+        if (out.length > 120000) return out;
+      }
+    }
     return out;
   }
   if (n.def === 'union') {
@@ -279,9 +294,21 @@ function colsOf(n) {
   const d = D(n);
   if (d.kind === 'cube') return d.outputs;
   if (d.kind === 'ent') return ['value'];
-  if (n.def === 'join' || n.def === 'union') { const a = inEdge(n, 'c1'), b = inEdge(n, 'c2'); return [...new Set([...(a ? colsOf(node(a.f)) : []), ...(b ? colsOf(node(b.f)) : [])])]; }
+  if (n.def === 'join') return joinProjection(n).cols;
+  if (n.def === 'union') { const a = inEdge(n, 'c1'), b = inEdge(n, 'c2'); return [...new Set([...(a ? colsOf(node(a.f)) : []), ...(b ? colsOf(node(b.f)) : [])])]; }
   if (n.def === 'group') return n.params.field ? [n.params.field, 'count'] : [];
   const s = inEdge(n, 'src'); return s ? colsOf(node(s.f)) : [];
+}
+function joinFields(n, side, edge) {
+  if (!edge) return [];
+  const fields = colsOf(node(edge.f)), selected = n.params[side];
+  return Array.isArray(selected) ? fields.filter(k => selected.includes(k)) : fields;
+}
+function joinProjection(n) {
+  const a = inEdge(n, 'c1'), b = inEdge(n, 'c2');
+  const left = joinFields(n, 'fields1', a), right = joinFields(n, 'fields2', b);
+  const rightKeys = right.map(k => left.includes(k) ? `${k}__c2` : k);
+  return { left, right, rightKeys, cols: [...left, ...rightKeys] };
 }
 const inFields = n => { const d = D(n); return d.kind === 'cube' ? d.inputs.map(fld) : d.kind === 'ent' ? [] : d.ins.map(([k, l]) => ({ key: k, label: l, icon: 'merge' })); };
 const outFields = n => colsOf(n).map(fld);
@@ -292,13 +319,14 @@ function open(mid, cb, scenario) {
   const base = MISSIONS[mid];
   M = scenario && mid === 'sandbox' ? {
     ...base,
-    intro: `${base.intro}<br><br><b>תרחיש: ${esc(scenario.title)}</b><br>שלבו: ${esc(scenario.components)}.<br>בדיקת הצלחה: ${esc(scenario.success)}`,
+    guide: scenario.guide || base.guide,
+    intro: `${base.intro}<br><br><b>תרחיש: ${esc(scenario.title)}</b><br>שלבו: ${esc(scenario.components)}.<br>להזנת פרמטרים, לחצו פעמיים על הקובייה עצמה; ⓘ פרטי הקובייה מציגים מידע בלבד.<br>נסו לפתור בעצמכם; מדריך הפתרון ייפתח רק כשתבקשו.`,
     question: esc(scenario.question)
   } : base;
   onDone = cb; uid = 0; ver = 0; cache.clear(); signatureCache.clear();
   S = { mission: mid, nodes: [], edges: [], view: { x: 0, y: 0, k: 1 }, sel: null, panel: null, cubeInfoNode: null, cubeInfoView: 'details', catTab: 'repos', catQ: '', catOpen: {}, results: null, resTab: 'table', resH: null, resShown: 100, resFilters: {}, resSel: -1,
     mode: 'query', run: { state: 'idle', total: 0, done: 0, elapsed: 0 }, answer: [], viz: {}, flags: {}, scenario: scenario?.id || null, unlocked: { routes: mid !== 'final' }, fav: false, cubeFavs: [], tbMin: false, runOpen: false, quizI: 0, finished: false };
-  K = { open: true, msgs: [], unread: false, lastStep: -1 };
+  K = { open: true, msgs: [], unread: false, lastStep: -1, guideOpen: !scenario && !!M.guide?.length };
   const el = h(`<div id="builder"><div id="fHdr"></div><div id="fMain"><div id="fStage"><div id="fWorld"><svg id="fEdges"></svg></div></div><div id="fOv"></div><div id="fSideC"></div><div id="fResC"></div><div id="kobi"></div></div></div>`);
   document.body.appendChild(el);
   const st = $('#fStage').getBoundingClientRect(); S.view = { x: st.width / 2 - 157, y: 140, k: 1 };
@@ -333,15 +361,19 @@ function portRow(n, f, dir) {
 }
 function summary(n) {
   const p = n.params;
-  if (n.def === 'join') return p.key ? `<span class="chipf">🔑 מפתח: ${LABEL[p.key]}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">🔑 בחרו מפתח חיבור</span>';
+  if (n.def === 'join') { const k1 = p.key1 || p.key, k2 = p.key2 || p.key; return k1 && k2 ? `<span class="chipf">🔑 ${fieldLabel(k1)} = ${fieldLabel(k2)}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">🔑 בחרו שדה בכל צד של ה-JOIN</span>'; }
   if (n.def === 'union') return '<span class="chipf">➕ איחוד ללא כפילויות</span>';
-  if (n.def === 'group') return p.field ? `<span class="chipf">📊 קיבוץ לפי: ${LABEL[p.field]}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">📊 בחרו שדה לקיבוץ</span>';
-  if (n.def === 'compare') return p.a && p.b && p.op ? `<span class="chipf">${LABEL[p.a]} ${p.op === 'ne' ? '≠' : '='} ${LABEL[p.b]}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">⚖️ הגדירו השוואה</span>';
+  if (n.def === 'group') return p.field ? `<span class="chipf">📊 קיבוץ לפי: ${fieldLabel(p.field)}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">📊 בחרו שדה לקיבוץ</span>';
+  if (n.def === 'compare') return p.a && p.b && p.op ? `<span class="chipf">${fieldLabel(p.a)} ${p.op === 'ne' ? '≠' : '='} ${fieldLabel(p.b)}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">⚖️ הגדירו השוואה</span>';
   if (n.def === 'doc') return `<span class="chipf">📄 ${esc(p.title || 'מסמך')}</span>`;
-  if (D(n).kind === 'follow') return p.recipient ? `<span class="chipf">📨 נמען: ${esc(p.recipient)}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">📨 הגדירו נמען</span>';
+  if (D(n).kind === 'follow') {
+    if (n.def === 'cargo') return p.fileUrl?.trim() && p.sheet ? `<span class="chipf">📨 קארגו · גיליון ${esc(p.sheet)}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">📨 הגדירו קישור וגיליון</span>';
+    if (n.def === 'zan') return p.zenFile ? `<span class="chipf">📨 זן · ${esc(p.zenFile)}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">📨 בחרו קובץ זן</span>';
+    return p.recipient ? `<span class="chipf">📨 נמען: ${esc(p.recipient)}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">📨 הגדירו נמען</span>';
+  }
   if (n.def === 'geo') return p.value ? `<span class="chipf">🗺️ ${esc(p.value)}</span>` : '';
   const f = Object.entries(p).filter(([, v]) => v);
-  return f.length ? f.map(([k, v]) => `<span class="chipf">🔎 ${LABEL[k]} = ${esc(v)}</span>`).join(' ') : '';
+  return f.length ? f.map(([k, v]) => `<span class="chipf">🔎 ${fieldLabel(k)} = ${esc(v)}</span>`).join(' ') : '';
 }
 function docDefaults() {
   return S.mission === 'final'
@@ -350,7 +382,7 @@ function docDefaults() {
 }
 function nodeHtml(n) {
   const d = D(n), sel = S.sel === n.id;
-  const tools = sel ? `<div class="ntools"><button data-nt="shot" data-tip="צילום הקובייה">${ic('camera', 16)}</button><button data-nt="code" data-tip="הצגת השאילתה">${ic('code', 16)}</button><button data-nt="info" data-tip="מידע על הקובייה">${ic('info', 16)}</button></div>` : '';
+  const tools = sel ? `<div class="ntools"><button data-nt="shot" data-tip="צילום הקובייה">${ic('camera', 16)}</button><button data-nt="code" data-tip="הצגת השאילתה">${ic('code', 16)}</button><button data-nt="info" data-tip="ⓘ פרטי הקובייה – מידע בלבד">${ic('info', 16)}</button></div>` : '';
   if (d.kind === 'ent') return `<div class="fent ${sel ? 'sel' : ''}" data-id="${n.id}" data-k="${n.def}" style="left:${n.x}px;top:${n.y}px">${tools}${ic(d.icon, 40)}<span class="el">${esc(titleOf(n))}</span><span class="fport" data-n="${n.id}" data-p="value" data-d="out"></span></div>`;
   const run = n.status === 'run', wait = n.status === 'wait';
   const outs = outFields(n), shown = outs.slice(0, 6);
@@ -389,6 +421,7 @@ function applyView() { const v = S.view; $('#fWorld').style.transform = `transla
 
 /* ================= overlays ================= */
 function renderUI() {
+  $('.ftip')?.remove();
   const ov = $('#fOv'), running = S.run.state === 'running';
   const sel = S.sel && node(S.sel);
   let html = `<div id="fMode"><div class="frun" id="fRunBox">${runboxHtml()}</div><div class="mtog"><button class="${S.mode === 'query' ? 'on' : ''}" data-u="query"><span class="q">?</span>שאילתה</button><button class="${S.mode === 'answer' ? 'on' : ''}" data-u="answer">${ic('chart', 15)}תשובה</button></div></div>
@@ -453,6 +486,8 @@ function renderCubeInfo(c, n) {
       <h4>שדות פלט</h4><p>${d.outputs.map(k => esc(LABEL[k])).join(' · ')}</p>
       <div class="cube-contact"><b>בעל הקובייה:</b> ${esc(d.ownerName)}<br><b>טלפון:</b> ${esc(d.ownerPhone)}<br><small>פרטי קשר פיקטיביים לצורכי הדגמה</small></div>`
     : `<h4>${esc(titleOf(n))}</h4><p>${esc(d.desc || '')}</p>
+      <div class="hint" style="margin:8px 0">ⓘ פרטי הקובייה הם מידע בלבד. להזנת פרמטרים, לחצו פעמיים על הקובייה או פתחו את הפרמטרים בפאנל הנפרד.</div>
+      <button class="cube-doc-launch" data-u="editCubeParams">✏️ פתיחת פרמטרים להרצת הקובייה</button>
       <button class="cube-doc-launch" data-u="openCubeDoc">📘 תיעוד — איך משתמשים בקובייה</button>
       <div class="cube-contact"><b>בעל הקובייה:</b> ${esc(d.ownerName)}<br><b>טלפון:</b> ${esc(d.ownerPhone)}<br><small>פרטי קשר פיקטיביים לצורכי הדגמה</small></div>
       <div class="cube-info-meta"><b>תיקייה:</b> ${esc(d.folder)}<br><b>קלט:</b> ${d.inputs.map(k => esc(LABEL[k])).join(' · ')}<br><b>פלט:</b> ${d.outputs.map(k => esc(LABEL[k])).join(' · ')}<br><b>רשומות במאגר:</b> ${d.rows().length.toLocaleString('he-IL')}</div>`;
@@ -503,31 +538,40 @@ function renderParams(c) {
   if (d.kind === 'cube') {
     body = d.sections.map(([title, keys]) => `<div class="fsect">${ic('chevD', 12)}${title}</div>${keys.map(k => {
       const e = inEdge(n, k);
-      if (e) { const src = node(e.f); return `<div class="ffld"><div class="lb">${LABEL[k]}</div><div class="fsrc">מקור הנתונים משדה <b>${esc(e.fp === 'all' ? LABEL[k] : (LABEL[e.fp] || 'ערך'))}</b> (<b>${esc(titleOf(src))}</b>) <span class="flnk" data-disc="${k}">נתק</span></div></div>`; }
-      if (d.opts[k]) return sel(k, LABEL[k], d.opts[k].map(v => [v, v]), n.params[k]);
+      if (e) { const src = node(e.f); return `<div class="ffld"><div class="lb">${LABEL[k]}</div><div class="fsrc">מקור הנתונים משדה <b>${esc(e.fp === 'all' ? LABEL[k] : fieldLabel(e.fp))}</b> (<b>${esc(titleOf(src))}</b>) <span class="flnk" data-disc="${k}">נתק</span></div></div>`; }
+      if (d.opts[k]) return sel(k, LABEL[k], d.opts[k].map(v => [v, k === 'polygon' ? cityPolygonLabel(v) : v]), n.params[k]);
       return `<div class="ffld"><div class="lb">${LABEL[k]}</div><div class="hint">סינון לפי ערך שמכיל את הטקסט</div><input class="finp" data-pf="${k}" value="${esc(n.params[k] || '')}" placeholder="הקלידו ערך..."></div>`;
     }).join('')}`).join('');
   } else if (n.def === 'join') {
     const a = inEdge(n, 'c1'), b = inEdge(n, 'c2');
-    const common = a && b ? colsOf(node(a.f)).filter(x => colsOf(node(b.f)).includes(x)) : [];
-    body = `<div class="fsect">${ic('chevD', 12)}הגדרות מיזוג</div><div class="ffld"><div class="lb">קובייה 1</div><div class="fsrc">${a ? esc(titleOf(node(a.f))) : 'לא מחובר – גררו קו מ"כל תוצאות הקובייה"'}</div></div><div class="ffld"><div class="lb">קובייה 2</div><div class="fsrc">${b ? esc(titleOf(node(b.f))) : 'לא מחובר'}</div></div>
-      ${sel('key', 'מפתח החיבור', common.map(k => [k, LABEL[k]]), n.params.key, common.length ? 'שדה שקיים בשני הצדדים ומזהה רשומה אחת' : 'חברו שתי קוביות כדי לבחור מפתח')}
-      <div class="ffld"><div class="hint" style="line-height:1.6">JOIN מחזיר רק שורות שהמפתח שלהן מופיע בשני הצדדים – עם העמודות של שניהם.</div></div>`;
+    const fieldsHtml = (side, edge, label) => {
+      if (!edge) return `<div class="ffld"><div class="lb">${label}</div><div class="fsrc">חברו קובייה כדי לבחור שדות לפלט</div></div>`;
+      const source = node(edge.f), fields = colsOf(source), selected = joinFields(n, side, edge);
+      return `<div class="ffld"><div class="lb">${label} · ${esc(titleOf(source))}</div><div style="display:grid;gap:4px;margin-top:6px">${fields.map(k => `<label style="display:flex;align-items:center;gap:7px;font-size:12px"><input type="checkbox" data-jf="${side}" value="${esc(k)}" ${selected.includes(k) ? 'checked' : ''}>${esc(fieldLabel(k))}</label>`).join('')}</div></div>`;
+    };
+    const fields1 = a ? colsOf(node(a.f)) : [], fields2 = b ? colsOf(node(b.f)) : [];
+    const key1 = n.params.key1 || n.params.key, key2 = n.params.key2 || n.params.key;
+    body = `<div class="fsect">${ic('chevD', 12)}שדות הפלט</div>
+      ${fieldsHtml('fields1', a, 'שדות מקובייה 1')}${fieldsHtml('fields2', b, 'שדות מקובייה 2')}
+      <div class="fsect">${ic('chevD', 12)}תנאי המיזוג</div>
+      ${sel('key1', 'שדה מקובייה 1', fields1.map(k => [k, fieldLabel(k)]), key1, a ? 'בחרו את השדה שעל פיו מחברים' : 'חברו את הקובייה הראשונה')}
+      ${sel('key2', 'שדה מקובייה 2', fields2.map(k => [k, fieldLabel(k)]), key2, b ? 'בחרו את השדה המקביל; השמות יכולים להיות שונים' : 'חברו את הקובייה השנייה')}
+      <div class="ffld"><div class="fsrc">${key1 && key2 ? `<b>${esc(fieldLabel(key1))} = ${esc(fieldLabel(key2))}</b>` : 'בחרו שדה מכל צד כדי להגדיר תנאי שווה ל'}</div><div class="hint" style="line-height:1.6">JOIN משאיר רק רשומות שבהן ערך השדה בקובייה 1 שווה לערך השדה שנבחר בקובייה 2.</div></div>`;
   } else if (n.def === 'union') {
     const a = inEdge(n, 'c1'), b = inEdge(n, 'c2');
     body = `<div class="fsect">${ic('chevD', 12)}הגדרות איחוד</div><div class="ffld"><div class="lb">קובייה 1</div><div class="fsrc">${a ? esc(titleOf(node(a.f))) : 'לא מחובר – גררו קו מ"כל תוצאות הקובייה"'}</div></div><div class="ffld"><div class="lb">קובייה 2</div><div class="fsrc">${b ? esc(titleOf(node(b.f))) : 'לא מחובר'}</div></div>
       <div class="ffld"><div class="hint" style="line-height:1.6">UNION מצרף את הרשומות משתי הקוביות ומסיר רשומות זהות. שמות השדות נשמרים, ושדה חסר מקבל ערך ריק.</div></div>`;
   } else if (n.def === 'group') {
-    const s = inEdge(n, 'src'), cols = s ? colsOf(node(s.f)).map(k => [k, LABEL[k] || k]) : [];
+    const s = inEdge(n, 'src'), cols = s ? colsOf(node(s.f)).map(k => [k, fieldLabel(k)]) : [];
     body = `<div class="fsect">${ic('chevD', 12)}קיבוץ וספירה</div>${cols.length ? sel('field', 'קבץ לפי שדה', cols, n.params.field) : '<div class="ffld"><div class="fsrc">חברו קודם מקור נתונים</div></div>'}
       <div class="ffld"><div class="hint" style="line-height:1.6">התוצאה תכלול שורה לכל ערך ייחודי ועמודה עם מספר הרשומות באותה קבוצה.</div></div>`;
   } else if (n.def === 'compare') {
-    const cols = colsOf(n).map(k => [k, LABEL[k]]);
+    const cols = colsOf(n).map(k => [k, fieldLabel(k)]);
     body = `<div class="fsect">${ic('chevD', 12)}תנאי ההשוואה</div>${cols.length ? '' : '<div class="ffld"><div class="fsrc">חברו קודם מקור נתונים</div></div>'}
       ${sel('a', "שדה א'", cols, n.params.a)}${sel('op', 'תנאי', [['ne', 'שונה מ (≠)'], ['eq', 'שווה ל (=)']], n.params.op)}${sel('b', "שדה ב'", cols, n.params.b)}
       <div class="ffld"><div class="hint" style="line-height:1.6">ההשוואה נעשית בכל שורה בנפרד, ומשאירה רק שורות שעומדות בתנאי.</div></div>`;
   } else if (n.def === 'doc') {
-    const cols = colsOf(n).map(k => [k, LABEL[k]]);
+    const cols = colsOf(n).map(k => [k, fieldLabel(k)]);
     const defaults = docDefaults();
     n.params.title ??= defaults.title; n.params.to ??= defaults.to; n.params.cls ??= defaults.cls; n.params.chart ??= cols.find(c => c[0] === 'actual') ? 'actual' : (cols[0]?.[0] || '');
     body = `<div class="fsect">${ic('chevD', 12)}הגדרות המסמך</div>
@@ -538,15 +582,21 @@ function renderParams(c) {
       ${ranOk(n) ? '<div class="ffld"><button class="fbtn-p" data-opendoc="' + n.id + '">📄 פתיחת המסמך</button></div>' : '<div class="ffld"><div class="hint">חברו מקור נתונים והריצו כדי להפיק את המסמך</div></div>'}`;
   } else if (d.kind === 'follow') {
     const source = inEdge(n, 'src');
+    const targetSettings = n.def === 'cargo'
+      ? `<div class="ffld"><div class="lb">קישור לקובץ</div><div class="hint">הדביקו קישור לקובץ היעד</div><input class="finp" data-pf="fileUrl" value="${esc(n.params.fileUrl || '')}" placeholder="https://..."></div>
+        ${sel('sheet', 'גיליון בקובץ', d.sheets, n.params.sheet, 'בחרו גיליון. הבחירה היא הדמיה מקומית ואינה נבדקת מול הקובץ.')}`
+      : n.def === 'zan'
+        ? `${sel('zenFile', 'קובץ זן', d.zenFiles, n.params.zenFile, 'בחרו את קובץ היעד בזן. הקבצים ברשימה הם דוגמאות מקומיות.')}`
+        : `<div class="ffld"><div class="lb">למי לשלוח?</div><input class="finp" data-pf="recipient" value="${esc(n.params.recipient || '')}" placeholder="${esc(d.recipientPlaceholder)}"></div>`;
     body = `<div class="fsect">${ic('chevD', 12)}הגדרות הפצה</div>
-      <div class="ffld"><div class="lb">למי לשלוח?</div><input class="finp" data-pf="recipient" value="${esc(n.params.recipient || '')}" placeholder="${esc(d.recipientPlaceholder)}"></div>
+      ${targetSettings}
       <div class="ffld"><div class="lb">מקור הנתונים</div><div class="fsrc">${source ? esc(titleOf(node(source.f))) : 'לא מחובר – חברו מקור נתונים ל״כל תוצאות הקובייה״'}</div></div>
       <div class="ffld"><div class="hint" style="line-height:1.6">ההפצה היא הדמיה מקומית בלבד. לא נשלח מידע למייל או למערכת חיצונית.</div></div>`;
   } else if (d.kind === 'ent') {
-    body = `<div class="fsect">${ic('chevD', 12)}ערך</div><div class="ffld"><div class="lb">${d.name}</div>${d.values ? sel('value', d.name, d.values.map(v => [v, v]), n.params.value) : `<input class="finp" data-pf="value" value="${esc(n.params.value || '')}" placeholder="הזינו ערך...">`}</div>`;
+    body = `<div class="fsect">${ic('chevD', 12)}ערך</div><div class="ffld"><div class="lb">${d.name}</div>${d.values ? sel('value', d.name, d.values.map(v => [v, cityPolygonLabel(v)]), n.params.value) : `<input class="finp" data-pf="value" value="${esc(n.params.value || '')}" placeholder="הזינו ערך...">`}</div>`;
   }
   c.innerHTML = `<div class="fside"><button class="close" data-u="closePanel">${ic('x', 16)}</button><h3>פרמטרים להרצת הקובייה</h3>
-    <div style="display:flex;gap:6px;align-items:center;padding:0 16px;color:#999;font-size:12px">${ic(d.icon, 18)}<span>${esc(titleOf(n))}</span><span style="color:#3fb8c0;cursor:pointer" data-nt="info">${ic('info', 13)}</span></div>
+    <div style="display:flex;gap:6px;align-items:center;padding:0 16px;color:#999;font-size:12px">${ic(d.icon, 18)}<span>${esc(titleOf(n))}</span><span title="ⓘ מידע על הקובייה בלבד" style="color:#3fb8c0;cursor:pointer" data-nt="info">${ic('info', 13)}</span></div>
     <div class="scroll" style="margin-top:8px">${body}</div></div>`;
 }
 
@@ -561,6 +611,7 @@ function addNode(def, x, y) {
     outer: for (let r = 0; r < 10; r++) for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, 1], [-1, 1], [1, 1], [0, -1]]) { const cx = x + dx * r * 360, cy = y + dy * r * 330; if (!busy(cx, cy)) { x = cx; y = cy; break outer; } }
   }
   const n = { id: 'n' + (++uid), def, x, y, params: def === 'doc' ? docDefaults() : {}, count: null };
+  if (S.mission === 'sandbox' && K.open) { K.open = false; K.unread = false; renderKobi(); }
   S.nodes.push(n); S.sel = n.id; changed(); fx('pop');
   renderNodes(); renderUI(); if (S.panel === 'params') renderSide();
   if (D(n).kind === 'cube' || D(n).kind === 'tool') ensureVisible(n);
@@ -584,6 +635,7 @@ function select(id, openParams = false) {
   if (S.cubeInfoNode && S.cubeInfoNode !== id) S.cubeInfoNode = null;
   S.cubeInfoView = 'details';
   S.sel = id;
+  if (S.mission === 'sandbox' && K.open) { K.open = false; K.unread = false; renderKobi(); }
   if (openParams) S.panel = 'params';
   else if (!id || (previous !== id && S.panel === 'params')) S.panel = null;
   renderNodes(); renderUI(); renderSide(); tick();
@@ -661,19 +713,21 @@ function bindStage() {
   };
   window.addEventListener('wheel', winWheel, { passive: false });
   stage.addEventListener('dragover', e => e.preventDefault());
-  stage.addEventListener('drop', e => { e.preventDefault(); const def = e.dataTransfer.getData('text/plain'); if (!DEFS[def]) return; const w = toWorld(e.clientX, e.clientY); addNode(def, w.x - 157, w.y - 40); });
+  stage.addEventListener('drop', e => { e.preventDefault(); const def = e.dataTransfer.getData('text/plain'); if (!DEFS[def]) return; if (S.mission === 'first') { S.flags.dropped = S.flags.dropped || {}; S.flags.dropped[def] = true; } const w = toWorld(e.clientX, e.clientY); addNode(def, w.x - 157, w.y - 40); });
 }
 function onKey(e) {
   if (!$('#builder') || $('#freq') || $('.fmodal-bg')) return;
   if (e.target.closest?.('input,textarea,select')) return;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCat(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); suppressHoverTip = true; $('.ftip')?.remove(); openCat(); }
   if (e.key === 'Escape') { S.panel = null; renderUI(); renderSide(); }
   if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel) deleteSel();
 }
 function bindGlobal() {
   window.addEventListener('keydown', onKey);
   const root = $('#builder');
-  root.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (!t) return; $('.ftip')?.remove(); const d = h(`<div class="ftip">${esc(t.dataset.tip)}</div>`); document.body.appendChild(d); const r = t.getBoundingClientRect(); d.style.top = (r.bottom + 6) + 'px'; d.style.left = Math.max(4, r.left + r.width / 2 - d.offsetWidth / 2) + 'px'; });
+  root.addEventListener('mouseover', e => { if (suppressHoverTip) return; const t = e.target.closest('[data-tip]'); if (!t) return; $('.ftip')?.remove(); const d = h(`<div class="ftip">${esc(t.dataset.tip)}</div>`); document.body.appendChild(d); const r = t.getBoundingClientRect(); d.style.top = (r.bottom + 6) + 'px'; d.style.left = Math.max(4, r.left + r.width / 2 - d.offsetWidth / 2) + 'px'; });
+  root.addEventListener('mousemove', () => { suppressHoverTip = false; });
+  root.addEventListener('mouseenter', () => { suppressHoverTip = false; });
   root.addEventListener('mouseout', e => { if (e.target.closest('[data-tip]')) $('.ftip')?.remove(); });
   root.addEventListener('dragstart', e => { const it = e.target.closest('[data-item]'); if (it) e.dataTransfer.setData('text/plain', it.dataset.item); });
   root.addEventListener('click', e => {
@@ -715,6 +769,7 @@ function bindGlobal() {
       case 'closeCubeInfo': S.cubeInfoNode = null; S.cubeInfoView = 'details'; renderUI(); renderSide(); break;
       case 'closeCubeDoc': S.cubeInfoView = 'details'; renderSide(); break;
       case 'cubeInfo': { const n = node(S.sel); if (n && D(n).kind === 'cube') openCubeInformation(n); else { S.panel = 'params'; renderUI(); renderSide(); } break; }
+      case 'editCubeParams': S.panel = 'params'; renderUI(); renderSide(); break;
       case 'params': S.panel = 'params'; renderUI(); renderSide(); break;
       case 'openCubeDoc': { const n = node(S.cubeInfoNode) || node(S.sel); if (n) openCubeDocumentation(n); break; }
       case 'results': openResults(S.sel); break;
@@ -723,9 +778,22 @@ function bindGlobal() {
     }
   });
   root.addEventListener('change', e => {
+    const jf = e.target.dataset.jf;
+    if (jf) {
+      const n = node(S.sel); if (!n || n.def !== 'join') return;
+      const edge = inEdge(n, jf === 'fields1' ? 'c1' : 'c2');
+      const allowed = new Set(edge ? colsOf(node(edge.f)) : []);
+      n.params[jf] = $$(`[data-jf="${jf}"]:checked`, root).map(input => input.value).filter(k => allowed.has(k));
+      changed(); renderNodes(); renderSide(); tick(); return;
+    }
     const pf = e.target.dataset.pf; if (!pf) return;
     const n = node(S.sel); if (!n) return;
-    n.params[pf] = e.target.value; changed(); renderNodes();
+    n.params[pf] = e.target.value;
+    if (n.def === 'join' && (pf === 'key1' || pf === 'key2')) {
+      if (n.params.key1 && n.params.key1 === n.params.key2) n.params.key = n.params.key1;
+      else delete n.params.key;
+    }
+    changed(); renderNodes();
     if (e.target.tagName === 'SELECT') renderSide();
     tick();
   });
@@ -754,7 +822,7 @@ function openCubeInformation(n) {
   if (D(n).kind !== 'cube') return;
   S.cubeInfoNode = n.id;
   S.cubeInfoView = 'details';
-  S.panel = 'params';
+  S.panel = null;
   renderUI();
   renderSide();
 }
@@ -763,7 +831,7 @@ function openCubeDocumentation(n) {
   if (d.kind !== 'cube') return;
   S.cubeInfoNode = n.id;
   S.cubeInfoView = 'documentation';
-  S.panel = 'params';
+  S.panel = null;
   renderUI();
   renderSide();
 }
@@ -809,7 +877,10 @@ async function run(fromStart, stepOnly) {
     if (!$('#builder')) return;
     const rows = rowsOf(n);
     n.status = 'done'; n.count = rows ? rows.length : null; n.ranSig = sig(n); R.done++;
-    if (rows != null && DEFS[n.def].successMessage) toast(`✅ הדמיה מקומית: ${esc(DEFS[n.def].successMessage)} לנמען ${esc(n.params.recipient.trim())}. לא נשלח מידע בפועל.`);
+    if (rows != null && DEFS[n.def].successMessage) {
+      const target = n.def === 'cargo' ? `לקובץ ${n.params.fileUrl.trim()} · גיליון ${n.params.sheet}` : n.def === 'zan' ? `לקובץ זן ${n.params.zenFile}` : `לנמען ${n.params.recipient.trim()}`;
+      toast(`✅ הדמיה מקומית: ${esc(DEFS[n.def].successMessage)} ${esc(target)}. לא נשלח מידע בפועל.`);
+    }
     if (rows == null) warnMissing(n);
     fx('tick'); renderNodes(); $('#fRunBox').innerHTML = runboxHtml();
     if (stepOnly) { R.state = 'paused'; R.elapsed = performance.now() - R.t0; renderUI(); tick(); return; }
@@ -820,7 +891,7 @@ async function run(fromStart, stepOnly) {
   tick();
 }
 function warnMissing(n) {
-  if (n.def === 'join') say(!inEdge(n, 'c1') || !inEdge(n, 'c2') ? '🔗 ה-JOIN צריך <b>שתי</b> קוביות מחוברות – אחת לכל קלט.' : '🔑 ה-JOIN לא יודע לפי מה לחבר. לחצו עליו ובחרו <b>מפתח חיבור</b>.', [], 'warn');
+  if (n.def === 'join') say(!inEdge(n, 'c1') || !inEdge(n, 'c2') ? '🔗 ה-JOIN צריך <b>שתי</b> קוביות מחוברות – אחת לכל קלט.' : '🔑 בחרו שדה בקובייה 1 ושדה תואם בקובייה 2; שמות השדות יכולים להיות שונים.', [], 'warn');
   if (n.def === 'union' && (!inEdge(n, 'c1') || !inEdge(n, 'c2'))) say('➕ UNION צריך שתי קוביות מחוברות – אחת לכל קלט.', [], 'warn');
   if (n.def === 'group') say(inEdge(n, 'src') ? '📊 בחרו שדה לקיבוץ בחלון הפרמטרים.' : '📊 חברו מקור נתונים לכלי הקיבוץ, ואז בחרו שדה לספירה.', [], 'warn');
   if (n.def === 'compare') say(inEdge(n, 'src') ? '⚖️ "השוואת שדות" צריכה שני שדות ותנאי. לחצו עליה והגדירו.' : '⚖️ חברו ל"השוואת שדות" מקור נתונים (למשל את "כל תוצאות הקובייה" של ה-JOIN).', [], 'warn');
@@ -828,7 +899,12 @@ function warnMissing(n) {
   if (D(n).kind === 'follow' && n.def !== 'doc') {
     const missing = [];
     if (!inEdge(n, 'src')) missing.push('חברו מקור נתונים');
-    if (!n.params.recipient?.trim()) missing.push('הגדירו נמען בפרמטרים');
+    if (n.def === 'cargo') {
+      if (!n.params.fileUrl?.trim()) missing.push('הזינו קישור לקובץ');
+      if (!n.params.sheet) missing.push('בחרו גיליון בקובץ');
+    } else if (n.def === 'zan') {
+      if (!n.params.zenFile) missing.push('בחרו קובץ זן');
+    } else if (!n.params.recipient?.trim()) missing.push('הגדירו נמען בפרמטרים');
     say(`📨 לפני ההפצה: ${missing.join(' וגם ')}.`, [], 'warn');
   }
 }
@@ -850,11 +926,11 @@ function renderResults() {
   const cols = colsOf(n), all = rowsOf(n) || [], fr = filtered(n), shown = fr.slice(0, S.resShown);
   const H = S.resH || Math.round($('#fMain').clientHeight * 0.55);
   let body;
-  if (S.resTab === 'table') body = `<div class="rmain"><div class="tbl-wrap" id="fTbl"><table class="fdt"><thead><tr><th>#</th>${cols.map(k => `<th>${ic(FICON[k] || 'doc', 12)} ${LABEL[k]}</th>`).join('')}</tr><tr class="flt"><td></td>${cols.map(k => `<td><input data-rf="${k}" value="${esc(S.resFilters[k] || '')}" placeholder="מכיל..."></td>`).join('')}</tr></thead>
+  if (S.resTab === 'table') body = `<div class="rmain"><div class="tbl-wrap" id="fTbl"><table class="fdt"><thead><tr><th>#</th>${cols.map(k => `<th>${ic(FICON[k] || 'doc', 12)} ${fieldLabel(k)}</th>`).join('')}</tr><tr class="flt"><td></td>${cols.map(k => `<td><input data-rf="${k}" value="${esc(S.resFilters[k] || '')}" placeholder="מכיל..."></td>`).join('')}</tr></thead>
       <tbody>${shown.map((r, i) => `<tr data-ri="${i}" class="${S.resSel === i ? 'sel' : ''}"><td class="num">${i + 1}</td>${cols.map(k => `<td>${esc(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
       <div class="rleft">ⓘ מוצגות ${shown.length.toLocaleString('he-IL')}/${fr.length.toLocaleString('he-IL')} רשומות${fr.length !== all.length ? ` (מסונן מתוך ${all.length.toLocaleString('he-IL')})` : ''}</div>`;
-  else if (S.resTab === 'general') body = `<div style="padding:10px 16px;line-height:2"><b>קובייה:</b> ${esc(titleOf(n))}<br><b>רשומות:</b> ${all.length.toLocaleString('he-IL')}<br><b>עמודות:</b> ${cols.map(k => LABEL[k]).join(' · ')}<br><b>זמן ריצת המארז:</b> ${((S.run.elapsed || 0) / 1000).toFixed(2)} שניות</div>`;
-  else if (S.resTab === 'data') body = `<div style="padding:10px 16px;flex:1;overflow:auto"><div class="fcode" style="max-height:none">${esc(JSON.stringify(all.slice(0, 15).map(r => Object.fromEntries(cols.map(k => [LABEL[k], r[k]]))), null, 2))}</div></div>`;
+  else if (S.resTab === 'general') body = `<div style="padding:10px 16px;line-height:2"><b>קובייה:</b> ${esc(titleOf(n))}<br><b>רשומות:</b> ${all.length.toLocaleString('he-IL')}<br><b>עמודות:</b> ${cols.map(k => fieldLabel(k)).join(' · ')}<br><b>זמן ריצת המארז:</b> ${((S.run.elapsed || 0) / 1000).toFixed(2)} שניות</div>`;
+  else if (S.resTab === 'data') body = `<div style="padding:10px 16px;flex:1;overflow:auto"><div class="fcode" style="max-height:none">${esc(JSON.stringify(all.slice(0, 15).map(r => Object.fromEntries(cols.map(k => [fieldLabel(k), r[k]]))), null, 2))}</div></div>`;
   else body = `<div style="padding:12px 16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start"><button class="fbtn-o" data-ra="csv">${ic('download', 14)} ייצוא התוצאות לקובץ CSV (אקסל)</button><button class="fbtn-o" data-ra="doc">📄 הוספת קוביית "הפקת מסמך" מחוברת לתוצאות</button><button class="fbtn-o" data-ra="ans">📊 הוספת הוויזואליזציות לתשובת המארז</button></div>`;
   c.innerHTML = `<div id="fRes" style="height:${H}px"><div class="rsplit"></div><button class="rtab" data-ra="close">כלל תוצאות הקובייה ${ic('chevD', 13)}</button>
     <div class="rh">כלל תוצאות הקובייה "${esc(titleOf(n))}"<button class="res-close" data-ra="close" aria-label="סגירת מסך התוצאות" title="סגירת מסך התוצאות">${ic('x', 15)}</button></div><div class="rtabs2">${[['general', 'כללי'], ['table', 'טבלה'], ['data', 'דאטא'], ['fu', 'פעולות המשך']].map(([k, l]) => `<span class="t ${S.resTab === k ? 'on' : ''}" data-rt="${k}">${l}</span>`).join('')}</div><div class="rbody">${body}</div></div>
@@ -881,7 +957,7 @@ function resAction(a, n, el) {
   if (a === 'img') return toast('התמונה יוצאה 🖼️');
   if (a === 'csv') {
     const cols = colsOf(n), rows = rowsOf(n) || [];
-    const csv = '﻿' + [cols.map(k => LABEL[k]).join(','), ...rows.map(r => cols.map(k => `"${String(r[k] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+    const csv = '﻿' + [cols.map(k => fieldLabel(k)).join(','), ...rows.map(r => cols.map(k => `"${String(r[k] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
     const a2 = document.createElement('a'); a2.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a2.download = `${titleOf(n)}.csv`; a2.click(); return toast('הקובץ ירד ✔');
   }
   if (a === 'doc') { const before = S.nodes.length; addNode('doc', n.x - 420, n.y); if (S.nodes.length > before) connect({ n: n.id, p: 'all' }, { n: S.nodes.at(-1).id, p: 'src' }); return; }
@@ -894,7 +970,7 @@ function vizMenu(n, anchor) {
   let type = hasAir ? 'map' : 'bar';
   const def = cols.includes('actual') ? 'actual' : cols.includes('city') ? 'city' : cols[0];
   const m = h(`<div class="vmenu"><h5>הוספת ויזואליזציה</h5><div class="vt">${[['bar', '📊 עמודות'], ['pie', '🥧 עוגה'], ...(hasAir ? [['map', '🗺️ מפת טיסות']] : [])].map(([k, l]) => `<button data-vt="${k}" class="${k === type ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div id="vField" class="${type === 'map' ? 'hidden' : ''}"><label style="font-size:12px;font-weight:600">קבץ לפי</label><select class="finp" id="vF">${cols.map(k => `<option value="${k}" ${k === def ? 'selected' : ''}>${LABEL[k]}</option>`).join('')}</select></div>
+    <div id="vField" class="${type === 'map' ? 'hidden' : ''}"><label style="font-size:12px;font-weight:600">קבץ לפי</label><select class="finp" id="vF">${cols.map(k => `<option value="${k}" ${k === def ? 'selected' : ''}>${fieldLabel(k)}</option>`).join('')}</select></div>
     <button class="fbtn-p" style="width:100%;margin-top:10px" id="vOk">הוספה</button></div>`);
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect(); m.style.top = (r.bottom + 6) + 'px'; m.style.left = r.left + 'px';
@@ -907,7 +983,7 @@ function renderVizCards() {
   const n = node(S.results), box = $('#fVizCards'); if (!box || !n) return;
   vizMaps.forEach(m => m.remove()); vizMaps = [];
   const list = S.viz[n.id] || [];
-  box.innerHTML = list.length ? list.map((v, i) => `<div class="wcard"><div class="wh"><span>${v.type === 'map' ? '🗺️ מפת טיסות' : `${v.type === 'pie' ? '🥧' : '📊'} לפי ${LABEL[v.field]}`}</span><span style="display:flex;gap:8px"><span class="flnk" data-van="${i}">+ לתשובה</span><span style="cursor:pointer" data-vx="${i}">${ic('x', 13)}</span></span></div><div class="wb" data-vi="${i}"></div></div>`).join('')
+  box.innerHTML = list.length ? list.map((v, i) => `<div class="wcard"><div class="wh"><span>${v.type === 'map' ? '🗺️ מפת טיסות' : `${v.type === 'pie' ? '🥧' : '📊'} לפי ${fieldLabel(v.field)}`}</span><span style="display:flex;gap:8px"><span class="flnk" data-van="${i}">+ לתשובה</span><span style="cursor:pointer" data-vx="${i}">${ic('x', 13)}</span></span></div><div class="wb" data-vi="${i}"></div></div>`).join('')
     : `<div style="padding:24px;text-align:center;color:#999;line-height:1.7">אין ויזואליזציות עדיין<br>לחצו <b>+</b> כדי להוסיף גרף או מפה</div>`;
   list.forEach((v, i) => drawViz($(`[data-vi="${i}"]`, box), rowsOf(n) || [], v));
 }
@@ -991,7 +1067,7 @@ function renderAnswer() {
   let a = $('#fAns'); if (!a) { a = h('<div id="fAns"></div>'); $('#fMain').appendChild(a); }
   a._maps?.forEach(m => m.remove());
   a._maps = [];
-  a.innerHTML = S.answer.length ? `<div class="adash">${S.answer.map((v, i) => `<div class="acard"><div style="padding:8px 12px;font-weight:600;display:flex;align-items:center;gap:8px"><span style="flex:1">${esc(titleOf(node(v.node) || { def: 'doc', params: {} }))} | ${v.type === 'map' ? 'מפת טיסות' : 'לפי ' + (LABEL[v.field] || v.field)}</span><button class="fbtn-o" data-answer-remove="${i}" aria-label="הסרת גרף" title="הסרת גרף">✕</button></div><div class="wb" style="flex:1;position:relative" data-ai="${i}"></div></div>`).join('')}</div>`
+  a.innerHTML = S.answer.length ? `<div class="adash">${S.answer.map((v, i) => `<div class="acard"><div style="padding:8px 12px;font-weight:600;display:flex;align-items:center;gap:8px"><span style="flex:1">${esc(titleOf(node(v.node) || { def: 'doc', params: {} }))} | ${v.type === 'map' ? 'מפת טיסות' : 'לפי ' + fieldLabel(v.field)}</span><button class="fbtn-o" data-answer-remove="${i}" aria-label="הסרת גרף" title="הסרת גרף">✕</button></div><div class="wb" style="flex:1;position:relative" data-ai="${i}"></div></div>`).join('')}</div>`
     : `<div style="text-align:center;color:#888;padding-top:80px;line-height:1.8">${MASCOT('think', 90)}<br>עדיין אין גרפים בתשובה.<br>לחצו על הכפתור הירוק <b>„צור גרף”</b> כדי לבחור קובייה וסוג גרף.</div>`;
   S.answer.forEach((v, i) => {
     const n = node(v.node), el = $(`[data-ai="${i}"]`, a);
@@ -1022,7 +1098,7 @@ function openDashboardWizard(n) {
   if (!cols.length) { toast('לקובייה שנבחרה אין שדות להצגה בגרף'); return; }
   const m = modal(`<div style="padding:22px;width:min(440px,85vw)"><h3 style="margin:0 0 8px">יצירת דשבורד</h3><p style="color:#666;line-height:1.6;margin:0 0 14px">${esc(titleOf(n))} · בחרו סוג גרף ושדה לקיבוץ.</p>
     <label style="font-weight:600">סוג גרף</label><select class="finp" id="answerType"><option value="bar">עמודות</option><option value="pie">פאי</option>${hasAir ? '<option value="map">מפת טיסות</option>' : ''}</select>
-    <div id="answerFieldWrap"><label style="font-weight:600">הצגת נתונים לפי</label><select class="finp" id="answerField">${cols.map(k => `<option value="${esc(k)}">${esc(LABEL[k] || k)}</option>`).join('')}</select></div>
+    <div id="answerFieldWrap"><label style="font-weight:600">הצגת נתונים לפי</label><select class="finp" id="answerField">${cols.map(k => `<option value="${esc(k)}">${esc(fieldLabel(k))}</option>`).join('')}</select></div>
     <button class="fbtn-p" id="answerSave" style="width:100%;margin-top:16px;background:#58cc02">שמירה והוספה לתשובה</button></div>`);
   const type = $('#answerType', m), fieldWrap = $('#answerFieldWrap', m);
   type.onchange = () => fieldWrap.classList.toggle('hidden', type.value === 'map');
@@ -1063,9 +1139,9 @@ function docHtml(n) {
       ${m.isFl && m.byPlanned[0] ? `<li>היעד המתוכנן שהושפע הכי הרבה: <b>${esc(m.byPlanned[0][0])}</b> (${m.byPlanned[0][1]} טיסות).</li>` : ''}
       ${m.isFl && peak.length ? `<li>שיא ההסטות: ${peak.map(([k, v]) => `<b>${esc(String(k).slice(0, 10))}</b> (${v})`).join(' ו-')} – ריכוז חריג המעיד ככל הנראה על אירוע מזג אוויר או אירוע מבצעי.</li>` : ''}
     </ul>
-    <div style="border:1px solid #ccc;padding:8px;margin:10px 0"><div style="font-weight:700;font-family:Rubik,Arial;font-size:13px;margin-bottom:4px">התפלגות לפי ${LABEL[m.chartBy] || ''}</div>${barsSvg(m.chart, 10)}</div>
+    <div style="border:1px solid #ccc;padding:8px;margin:10px 0"><div style="font-weight:700;font-family:Rubik,Arial;font-size:13px;margin-bottom:4px">התפלגות לפי ${fieldLabel(m.chartBy)}</div>${barsSvg(m.chart, 10)}</div>
     <h2>3. פירוט ${m.isFl ? 'הטיסות' : 'הרשומות'}</h2>
-    <table><tr><th>#</th>${tcols.map(k => `<th>${LABEL[k]}</th>`).join('')}</tr>${m.rows.slice(0, 30).map((r, i) => `<tr><td>${i + 1}</td>${tcols.map(k => `<td>${esc(r[k])}</td>`).join('')}</tr>`).join('')}</table>
+    <table><tr><th>#</th>${tcols.map(k => `<th>${fieldLabel(k)}</th>`).join('')}</tr>${m.rows.slice(0, 30).map((r, i) => `<tr><td>${i + 1}</td>${tcols.map(k => `<td>${esc(r[k])}</td>`).join('')}</tr>`).join('')}</table>
     ${m.rows.length > 30 ? `<p style="font-size:13px">ועוד ${m.rows.length - 30} רשומות – מצורפות בקובץ הנתונים.</p>` : ''}
     <h2>4. המלצות</h2><ol>${m.isFl ? `<li>לבחון היערכות קרקעית (צוותים, חניה, הסעות) בשדות החלופיים ${esc(m.byActual.slice(0, 2).map(x => x[0]).join(' ו-'))} בימי מזג אוויר סוער.</li><li>לתחקר את ימי השיא ולבחון התרעה מוקדמת לחברות התעופה.</li>` : ''}<li>לתזמן את המארז לריצה קבועה כדי שהתוצאות יהיו מעודכנות.</li></ol>
     <div class="sig">בברכה,<br><b>FLOW</b> · מסמך שהופק אוטומטית בקוביית "הפקת מסמך"</div><div class="cls" style="margin-top:30px">${esc(p.cls)}</div></div>`;
@@ -1080,12 +1156,73 @@ function openDoc(n) {
 
 /* ================= Kobi – the personal assistant ================= */
 function say(html, actions = [], cls = '') { K.msgs.push({ who: 'bot', html, actions, cls }); if (!K.open) K.unread = true; renderKobi(); }
+function normalizedAnswer(value) { return String(value ?? '').normalize('NFKC').toLocaleLowerCase().replace(/[\s\u200e\u200f־,.:;!?'"׳״]/g, ''); }
+function answerContainsAll(input, values) {
+  const text = normalizedAnswer(input);
+  return values.length > 0 && values.every(value => {
+    const full = String(value), aliases = [...new Set([full, full.replace(/^ה/, '')])];
+    return aliases.some(alias => text.includes(normalizedAnswer(alias)));
+  });
+}
+function checkScenarioAnswer(raw) {
+  if (!raw) return say('כתבו את התשובה שהגעתם אליה, ואז לחצו "בדקו".');
+  K.scenarioAnswer = raw;
+  K.msgs.push({ who: 'me', html: esc(raw) });
+  const notReady = () => say('עדיין אי אפשר לבדוק את התשובה: בקנבס אין עדיין תוצאה מוכנה של התרחיש להשוואה. זו לא הודעה שהתשובה שגויה. השלימו את החיבורים וההרצה, ואז נסו שוב.');
+  const respond = correct => say(correct
+    ? '✅ התשובה נכונה ותואמת לתוצאות שהרצתם.'
+    : '❌ התשובה לא נכונה. בדקו שוב את התוצאות ונסו תשובה אחרת. אם תרצו, בקשו מקובי להציג את דרך הפתרון.');
+  const edgeSource = n => { const e = inEdge(n, 'src'); return e ? node(e.f) : null; };
+  const joins = S.nodes.filter(n => n.def === 'join');
+  if (S.scenario === 'welfare-district') {
+    const welfare = has(S, 'welfare'), cities = has(S, 'cities'), join = joins.find(n => srcDefs(n).includes('welfare') && srcDefs(n).includes('cities'));
+    const group = S.nodes.find(n => n.def === 'group' && n.params.field === 'district' && edgeSource(n)?.id === join?.id);
+    if (!welfare || welfare.params.wstatus !== 'חסמים תפקודיים' || !join || join.params.key1 !== 'city' || join.params.key2 !== 'city' || !cities || !group || [welfare, cities, join, group].some(n => n.count == null)) return notReady();
+    const rows = rowsOf(group) || [], complete = rows.length === 3 && rows.some(r => r.district === 'חיפה' && r.count === 2) && rows.some(r => r.district === 'המרכז' && r.count === 1) && rows.some(r => r.district === 'הדרום' && r.count === 1);
+    if (!complete) return notReady();
+    return respond(answerContainsAll(raw, ['חיפה', 'המרכז', 'הדרום']));
+  }
+  if (S.scenario === 'join-key-trap') {
+    const idJoin = joins.find(n => n.params.key1 === 'id' && n.params.key2 === 'id');
+    const cityJoin = joins.find(n => n.params.key1 === 'city' && n.params.key2 === 'city');
+    if (!idJoin || !cityJoin || [idJoin, cityJoin].some(n => n.count == null) || idJoin.count !== 5 || cityJoin.count !== 22) return notReady();
+    return respond(answerContainsAll(raw, ['5', '22']));
+  }
+  if (S.scenario === 'geo-filter') {
+    const cities = has(S, 'cities'), geoEdge = cities && inEdge(cities, 'polygon'), geo = geoEdge && node(geoEdge.f);
+    if (!cities || !geo || geo.def !== 'geo' || !geo.params.value || cities.count == null) return notReady();
+    const cityNames = (rowsOf(cities) || []).map(r => r.city);
+    if (!cityNames.length) return notReady();
+    return respond(answerContainsAll(raw, cityNames));
+  }
+  if (S.scenario === 'flight-diversions') {
+    const join = joins.find(n => n.params.key1 === 'fid' && n.params.key2 === 'fid' && srcDefs(n).includes('landings') && srcDefs(n).includes('routes'));
+    const compare = S.nodes.find(n => n.def === 'compare' && n.params.op === 'ne' && [n.params.a, n.params.b].includes('planned') && [n.params.a, n.params.b].includes('actual') && edgeSource(n)?.id === join?.id);
+    const group = S.nodes.find(n => n.def === 'group' && n.params.field === 'airline' && edgeSource(n)?.id === compare?.id);
+    if (!join || !compare || !group || [join, compare, group].some(n => n.count == null)) return notReady();
+    const rows = rowsOf(group) || [], top = Math.max(...rows.map(r => Number(r.count) || 0)), airlines = rows.filter(r => r.count === top).map(r => r.airline);
+    if (!airlines.length) return notReady();
+    return respond(answerContainsAll(raw, airlines));
+  }
+  if (S.scenario === 'hospital-districts') {
+    const hospitals = has(S, 'hospitals'), cities = has(S, 'cities');
+    const join = joins.find(n => n.params.key1 === 'city' && n.params.key2 === 'city' && srcDefs(n).includes('hospitals') && srcDefs(n).includes('cities'));
+    const group = S.nodes.find(n => n.def === 'group' && n.params.field === 'district' && edgeSource(n)?.id === join?.id);
+    if (!hospitals || !cities || !join || !group || [hospitals, cities, join, group].some(n => n.count == null)) return notReady();
+    const rows = rowsOf(group) || [], top = Math.max(...rows.map(r => Number(r.count) || 0)), districts = rows.filter(r => r.count === top).map(r => r.district);
+    if (!districts.length) return notReady();
+    return respond(answerContainsAll(raw, districts));
+  }
+  return say('בחרו תרחיש בכרטיסי ארגז החול כדי שאוכל לבדוק את התשובה.');
+}
 function renderKobi() {
   const box = $('#kobi'); if (!box) return;
-  if (!K.open) { box.innerHTML = `<button class="kbtn ${K.unread ? 'pulse' : ''}" data-ka="open" data-tip="קובי – העוזר האישי">${MASCOT('happy', 54)}${K.unread ? '<span class="dot"></span>' : ''}</button>`; return; }
-  const ci = curStep(), steps = M.steps, val = $('#kIn')?.value || '';
+  if (!K.open) { box.innerHTML = `<button class="kbtn ${K.unread ? 'pulse' : ''}" data-ka="open" data-tip="קובי – מדריך ובדיקת תשובה">${MASCOT('happy', 54)}${K.unread ? '<span class="dot"></span>' : ''}</button>`; return; }
+  const ci = curStep(), steps = M.steps, guide = M.guide || [], val = $('#kIn')?.value || '', answerVal = K.scenarioAnswer || '';
   box.innerHTML = `<div class="kcard"><div class="khead">${MASCOT(ci >= steps.length && steps.length ? 'party' : 'happy', 40)}<div><b>קובי</b><small>העוזר האישי שלכם ב-FLOW</small></div><button class="kx" data-ka="min" title="מזעור">—</button></div>
     <div class="kq">${M.question}</div>
+    ${guide.length ? `<div class="ksteps kguide"><div class="kh" data-ka="guide">🧭 מדריך לתרגול${ic(K.guideOpen ? 'chevU' : 'chevD', 12)}</div>${K.guideOpen ? `<div class="kl">${guide.map((step, i) => `<div class="kst"><span class="n">${i + 1}</span><span>${esc(step)}</span></div>`).join('')}</div>` : ''}</div>` : ''}
+    ${S.scenario ? `<div class="kanswer"><label for="scenarioAnswer">יש לכם תשובה? כתבו כאן לבדיקה</label><div class="kanswer-row"><input id="scenarioAnswer" value="${esc(answerVal)}" placeholder="כתבו תשובה..."><button data-ka="checkAnswer">בדקו</button></div><small>כדאי להריץ קודם ולבדוק את התוצאות בקנבס. הבדיקה לא תחשוף את הפתרון.</small>${!K.guideOpen ? '<button class="kanswer-guide" data-ka="showScenarioGuide">🧭 הציגו לי את דרך הפתרון</button>' : ''}</div>` : ''}
     ${steps.length ? `<div class="ksteps"><div class="kh" data-ka="steps">📋 המשימה<span class="bar"><i style="width:${Math.min(ci, steps.length) / steps.length * 100}%"></i></span><span style="font-size:11px;color:#777">${Math.min(ci, steps.length)}/${steps.length}</span>${ic(K.stepsOpen ? 'chevU' : 'chevD', 12)}</div>
       ${K.stepsOpen ? `<div class="kl">${steps.map((s, i) => `<div class="kst ${i < ci ? 'done' : i === ci ? 'cur' : ''}"><span class="n">${i < ci ? '✓' : i + 1}</span><span>${s.t}</span></div>`).join('')}</div>` : `<div class="kl" style="max-height:none">${steps[ci] ? `<div class="kst cur"><span class="n">${ci + 1}</span><span>${steps[ci].t}</span></div>` : ''}</div>`}</div>` : ''}
     <div class="kchat" id="kChat">${K.msgs.map(m => `<div class="km ${m.who} ${m.cls || ''}">${m.html}${m.actions?.length ? `<div class="kact">${m.actions.map(([l, a], ai) => `<button data-ka="${a}" ${m.answered != null ? 'disabled' : ''} style="${m.answered === ai ? 'background:#58cc02;color:#fff;border-color:#58cc02' : m.answered != null ? 'opacity:.45' : ''}">${l}</button>`).join('')}</div>` : ''}</div>`).join('')}${K.typing ? '<div class="km bot"><span class="ktyping"><i></i><i></i><i></i></span></div>' : ''}</div>
@@ -1093,13 +1230,24 @@ function renderKobi() {
     <div class="kin"><input id="kIn" placeholder="שאלו את קובי כל דבר..." value="${esc(val)}"><button data-ka="send">➤</button></div></div>`;
   const ch = $('#kChat'); ch.scrollTop = ch.scrollHeight;
   $('#kIn').onkeydown = e => { if (e.key === 'Enter') kobiAction('send'); e.stopPropagation(); };
+  const answerInput = $('#scenarioAnswer');
+  if (answerInput) {
+    answerInput.oninput = e => { K.scenarioAnswer = e.target.value; };
+    answerInput.onkeydown = e => { if (e.key === 'Enter') kobiAction('checkAnswer'); e.stopPropagation(); };
+  }
 }
 function suggestions() {
   const s = [];
   if (S.mission === 'sandbox') {
-    if (S.scenario === 'hospital-districts') return ['איך מחברים בתי חולים לערים?', 'איך מקבצים בתי חולים לפי מחוז?', 'איך בודקים שמספר הרשומות הגיוני?'];
-    s.push('מה ההבדל בין JOIN ל-UNION?', 'איך עובדת ישות גיאוגרפית?', 'איך בודקים אם מספר הרשומות הגיוני?');
-    return s;
+    const scenarioQuestions = {
+      'welfare-district': ['איך מסננים לחסמים תפקודיים?', 'איך מחברים רווחה לערים?', 'מה לבדוק בתוצאה?'],
+      'join-key-trap': ['איך מחברים לפי תעודת זהות?', 'איך מחברים לפי עיר?', 'למה מספר השורות גדל?'],
+      'geo-filter': ['איך בוחרים אזור?', 'איך מחברים את האזור לערים?', 'מה אמור לחזור ברמת הגולן?'],
+      'flight-diversions': ['לפי מה מחברים את הטיסות?', 'איך מסננים הסטות?', 'איך מקבצים לפי חברת תעופה?'],
+      'hospital-districts': ['איך מחברים בתי חולים לערים?', 'איך מקבצים בתי חולים לפי מחוז?', 'איך בודקים שמספר הרשומות הגיוני?']
+    };
+    if (scenarioQuestions[S.scenario]) return scenarioQuestions[S.scenario];
+    return ['איך מתחילים בקנבס?', 'איך מחברים קוביות?', 'איך בודקים את התוצאות?'];
   }
   if (S.mission === 'final' && has(S, 'landings') && !S.flags.asked) s.push('איפה הקובייה של נתיבי הטיסות?');
   if (curStep() < M.steps.length) s.push('מה עושים עכשיו?');
@@ -1112,6 +1260,9 @@ function kobiAction(a, el) {
   if (a === 'open') { K.open = true; K.unread = false; return renderKobi(); }
   if (a === 'min') { K.open = false; return renderKobi(); }
   if (a === 'steps') { K.stepsOpen = !K.stepsOpen; return renderKobi(); }
+  if (a === 'guide') { K.guideOpen = !K.guideOpen; return renderKobi(); }
+  if (a === 'showScenarioGuide') { K.guideOpen = true; return renderKobi(); }
+  if (a === 'checkAnswer') return checkScenarioAnswer(($('#scenarioAnswer')?.value || K.scenarioAnswer || '').trim());
   if (a === 'show') return showMe();
   if (a === 'auto') { const st = M.steps[curStep()]; if (st?.auto) { st.auto(); setTimeout(tick, 300); } return; }
   if (a.startsWith('hint')) { const st = M.steps[+a.slice(4)]; return st && say('💡 ' + st.hint, [['👀 הראה לי', 'show']]); }
@@ -1127,12 +1278,40 @@ function kobiAction(a, el) {
 }
 function answer(q) {
   const t = q.replace(/[?!.,]/g, '');
+  if (S.mission === 'sandbox') {
+    if (/דרך.*פתרון|איך פותרים|(?:הראו|הציגו|תראו|תראה|תראי|הראה|הראי) לי.*דרך/.test(t)) {
+      K.guideOpen = true;
+      renderKobi();
+      return say('🧭 פתחתי את מדריך הפתרון. עברו על השלבים ובנו את המארז בקצב שלכם.');
+    }
+    if (/מה עושים|עכשיו|תקוע|עזרה|רמז|מתחיל|מתחילים/.test(t)) return say('🧭 פתחו את "מדריך לתרגול" שמעל השיחה עם קובי. הוא מפרט את הצעדים לתרחיש הזה; התחילו בשלב הראשון, ואפשר לפתוח את המדריך שוב בכל רגע.');
+    if (S.scenario === 'welfare-district') {
+      if (/סטטוס|חסמים|סינון/.test(t)) return say('🔎 לחצו פעמיים על "מצב אישי - משרד הרווחה", ואז בפרמטרים בחרו בשדה "סטטוס אישי" את "חסמים תפקודיים".');
+      if (/חבר|ערים|join|מחוז/i.test(t)) return say('🔗 חברו את "כל תוצאות הקובייה" של הרווחה ושל "ערים בישראל" ל-JOIN. בחרו "עיר מגורים" מול "שם היישוב"; אחר כך קבצו את התוצאה לפי "מחוז".');
+      if (/תוצאה|רשומות|מספר|מחוז/.test(t)) return say('✅ בדקו את התג הירוק אחרי ה-JOIN, ואז פתחו את טבלת הקיבוץ כדי לראות אילו מחוזות מופיעים ומה הספירה בכל אחד.');
+    }
+    if (S.scenario === 'join-key-trap') {
+      if (/תעודת|מזהה/.test(t)) return say('🔑 ב-JOIN הראשון בחרו "תעודת זהות" בשני הצדדים, הריצו ובדקו את התג הירוק ואת הטבלה.');
+      if (/עיר|גדל|שורות|למה/.test(t)) return say('🪤 ב-JOIN השני בחרו "עיר מגורים" בשני הצדדים. השוו לתוצאה לפי תעודת זהות; עיר אינה מפתח ייחודי, כי כמה אנשים מאותה עיר יכולים להתאים זה לזה.');
+      if (/תוצאה|השוו|שני/.test(t)) return say('➕ צרו שני JOIN-ים שמחוברים לאותן קוביות: הראשון לפי תעודת זהות והשני לפי עיר מגורים. השוו את התגים הירוקים ואת הטבלאות.');
+    }
+    if (S.scenario === 'geo-filter') {
+      if (/רמת הגולן|אמור לחזור|תוצאה/.test(t)) return say('🗺️ הריצו פעם אחת עם "צפון" ופעם נוספת עם "רמת הגולן", ואז השוו בין רשימות היישובים בטבלה. בדקו שהישות מחוברת לקלט "פוליגון / אזור".');
+      if (/בחר|בוחר|אזור|פוליגון/.test(t)) return say('📍 הוסיפו "אזור גיאוגרפי (פוליגון)", לחצו עליו פעמיים ובחרו אזור. חשוב לחבר את הישות לקלט "פוליגון / אזור" של "ערים בישראל" — בחירה לבדה לא מסננת.');
+      if (/חבר|ערים/.test(t)) return say('🔌 גררו קו מפלט ישות האזור אל הקלט "פוליגון / אזור" בקוביית "ערים בישראל", ואז הריצו.');
+    }
+    if (S.scenario === 'flight-diversions') {
+      if (/לפי מה|מזהה|join|מחבר/i.test(t)) return say('✈️ חברו את "נחיתות בפועל" ואת "נתיבי טיסות" ל-JOIN ובחרו "מזהה טיסה" בשני הצדדים.');
+      if (/מסננ|הסט|שונה/.test(t)) return say('⚖️ חברו "השוואת שדות" ל-JOIN והגדירו: "יעד מתוכנן" שונה מ"שדה נחיתה בפועל". כך נשארות רק ההסטות.');
+      if (/קבצ|חברת תעופה|גרף/.test(t)) return say('📊 חברו "סינון וקיבוץ נתונים" לתוצאת ההשוואה ובחרו "חברת תעופה". הריצו כדי לראות ספירה לכל חברה.');
+    }
+  }
   if (/בית חולים|בתי חולים|בריאות/.test(t)) return say('🏥 בארגז החול יש מאגר בתי חולים עם נתוני דוגמה מקומיים בלבד. חברו אותו ל"ערים בישראל" לפי עיר, ואז קבצו לפי מחוז כדי להשוות את פיזור המוסדות.');
-  if (/union|יוניאון|יוניון|איחוד/i.test(t) || (/הבדל/i.test(t) && /join|גויין|ג'וין|ג׳וין/i.test(t))) return say('🔗 <b>JOIN</b> מתאים רשומות משתי קוביות לפי מפתח משותף ומחזיר רק התאמות, עם העמודות משני הצדדים. ➕ <b>UNION</b> מצרף את הרשומות של שתי קוביות בעלות מבנה דומה לרשימה אחת ומסיר רשומות זהות. JOIN מוסיף עמודות לרשומה; UNION מוסיף רשומות לרשימה.');
-  if (/הפצ|מייל|צ.?אט|קארגו|מערכת זן/.test(t)) return say('📤 בחרו ב"טיפולי המשך" את ערוץ ההפצה הרצוי, חברו אליו את תוצאות הקובייה, לחצו פעמיים כדי להגדיר נמען בפרמטרים והריצו. זו הדמיה מקומית בלבד – לא נשלח מידע בפועל למייל או למערכות ברשת הסגורה.');
+  if (/union|יוניאון|יוניון|איחוד/i.test(t) || (/הבדל/i.test(t) && /join|גויין|ג'וין|ג׳וין/i.test(t))) return say('🔗 <b>JOIN</b> בוחר שדה מכל צד, משווה ביניהם ומחזיר רק התאמות יחד עם השדות שבחרתם להציג. ➕ <b>UNION</b> מצרף את הרשומות של שתי קוביות בעלות מבנה דומה לרשימה אחת ומסיר רשומות זהות. JOIN מוסיף עמודות לרשומה; UNION מוסיף רשומות לרשימה.');
+  if (/הפצ|מייל|צ.?אט|קארגו|מערכת זן/.test(t)) return say('📤 בחרו ב"טיפולי המשך" וחברו אליו את תוצאות הקובייה. בקארגו מזינים קישור לקובץ ובוחרים גיליון; בזן בוחרים קובץ יעד; במייל ובצ׳אט מגדירים נמען. ההפצה היא הדמיה מקומית בלבד – לא נשלח מידע בפועל.');
   if (/אזור|גיאוגר|פוליגון|רמת הגולן/.test(t)) return say('🗺️ ישות <b>אזור גיאוגרפי (פוליגון)</b> היא ערך נבחר, למשל "צפון" או "רמת הגולן". חברו את הפלט שלה לקלט "פוליגון / אזור" בקוביית "ערים בישראל"; הקובייה תחזיר רק יישובים ששייכים לאזור שנבחר.');
   if (/תג ירוק|מספר רשומות|מספר הרשומות|ספירה|הגיוני/.test(t)) return say('🔢 התג הירוק מציג את סך הרשומות. השוו אותו למספר הכולל שמופיע בתחתית מסך התוצאות, ולא רק לשורות שמוצגות כרגע; אם סיננתם את הטבלה, בדקו גם את הכיתוב "מסונן מתוך". סינון אמור להקטין או להשאיר את הכמות; JOIN לפי שדה לא ייחודי עלול להכפיל שורות; UNION מסיר כפילויות; וקיבוץ מציג שורה לכל קבוצה, עם מספר הרשומות בעמודת הספירה.');
-  if (S.mission === 'sandbox' && /מה עושים|עכשיו|תקוע|עזרה|רמז/.test(t)) return say('🧪 בחרו תרחיש בכרטיסים שבמסך ארגז החול, או הוסיפו קוביות מהקטלוג ונסו שאלה משלכם. אחרי חיבור הכלים לחצו ▶, בדקו את התגים הירוקים ופתחו "מסך התוצאות".');
+  if (S.mission === 'sandbox' && /איך מתחילים|איך מחברים|איך בודקים|קנבס|תוצאות/.test(t)) return say('🧪 הוסיפו קוביות מהקטלוג. לחצו פעמיים על הקובייה עצמה כדי להזין פרמטרים; ⓘ פרטי הקובייה מציגים מידע בלבד. חברו פלט לקלט בגרירת הקו בין הנקודות, לחצו ▶ להרצה ובחרו "כל תוצאות הקובייה" כדי לבדוק את הטבלה.');
   const missing = /נתיב|תוכנ|מתוכנ|יעד|מסלול|תכנון/.test(t) || (/איפה|אין|חסר|לא מוצא|לא מצא/.test(t) && /קובי|קוביי|טיס/.test(t));
   if (S.mission === 'final' && missing && !S.unlocked.routes) {
     S.flags.asked = true;
@@ -1146,8 +1325,8 @@ function answer(q) {
     K.asks = (K.asks || 0) + 1;
     return say(`הצעד הבא: <b>${st.t}</b><br>${st.hint}`, [['👀 הראה לי', 'show'], ...(st.auto ? [['🪄 עשו את זה בשבילי', 'auto']] : [])]);
   }
-  if (/מפתח|לפי מה|מזהה|join|ג'וין|ג׳וין|חיבור|לחבר/i.test(t) && S.mission === 'final') return say('🔑 מפתח טוב חייב להיות <b>ייחודי</b>. "מספר טיסה" (למשל LY315) חוזר <b>כל יום</b> – אם תחברו לפיו, כל טיסה תתחבר ל-30 טיסות אחרות! לכן יש שדה <b>"מזהה טיסה"</b> (LY315-1403) = מספר טיסה + תאריך.');
-  if (/join|ג'וין|ג׳וין|מיזוג/i.test(t)) return say('🔗 <b>JOIN</b> מחבר שתי קוביות לפי שדה משותף ומחזיר רק רשומות שנמצאות בשני הצדדים – עם העמודות של שניהם. נמצא ב"כלי עזר".');
+  if (/מפתח|לפי מה|מזהה|join|ג'וין|ג׳וין|חיבור|לחבר/i.test(t) && S.mission === 'final') return say('🔑 ב-JOIN בוחרים שדה מקובייה 1 ושדה תואם מקובייה 2. בפרויקט הזה בחרו "מזהה טיסה" בשני הצדדים: הוא מזהה טיסה ביום מסוים, בניגוד ל"מספר טיסה" שחוזר בכל יום.');
+  if (/join|ג'וין|ג׳וין|מיזוג/i.test(t)) return say('🔗 ב-JOIN בוחרים אילו שדות מכל קובייה יופיעו בפלט, ואז בוחרים שדה מקובייה 1 ושדה תואם מקובייה 2 לתנאי "שווה ל". שמות השדות לא חייבים להיות זהים; הערכים שלהם צריכים להתאים. נמצא ב"כלי עזר".');
   if (/השווא|שונה|שווה|להשוות/.test(t)) return say('⚖️ <b>השוואת שדות</b> (בכלי עזר) בודקת שני שדות באותה שורה ומשאירה רק שורות שעומדות בתנאי (שונה או שווה). למשל, אפשר להשוות יעד מתוכנן לנחיתה בפועל או להשוות מאפיינים של כל מאגר אחר.');
   if (/מסמך|דוח|דו"ח/.test(t)) return say('📄 <b>הפקת מסמך</b> נמצאת ב"טיפולי המשך". מחברים אליה תוצאות, מריצים – ומקבלים מסמך עם רקע, ממצאים, גרף, פירוט והמלצות. ואם תתזמנו את המארז – המסמך יופק לבד כל יום ⏰', [['⏰ לתזמון המארז', 'sched']]);
   if (/גרף|מפה|ויזואל|תרשים/.test(t)) return say('📊 בחרו קובייה ← <b>מסך התוצאות</b> ← כפתור <b>+</b> למעלה משמאל. אפשר ליצור גרף עמודות או עוגה מכל מאגר; מפת טיסות זמינה כשיש נתוני טיסות.');

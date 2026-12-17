@@ -211,7 +211,7 @@ table.fdt{border-collapse:collapse;font-size:11.5px}
 #kobi .kbtn .dot{position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;background:#ff4b4b;border:2px solid #fff}
 #kobi .kbtn.pulse{animation:kpulse 1.4s ease-in-out infinite}
 @keyframes kpulse{0%,100%{box-shadow:0 0 0 0 rgba(63,184,192,.7)}50%{box-shadow:0 0 0 14px rgba(63,184,192,0)}}
-#kobi .kcard{width:370px;height:min(560px,calc(100vh - 150px));background:#fff;border-radius:18px;box-shadow:0 10px 40px #0004;display:flex;flex-direction:column;overflow:hidden;border:2px solid var(--fteal)}
+#kobi .kcard{width:min(370px,calc(100vw - 32px));height:min(560px,calc(100vh - 70px));background:#fff;border-radius:18px;box-shadow:0 10px 40px #0004;display:flex;flex-direction:column;overflow:hidden;border:2px solid var(--fteal)}
 .khead{background:linear-gradient(135deg,#1f2340,#2a3052);color:#fff;display:flex;align-items:center;gap:10px;padding:10px 12px}
 .khead b{font-size:15px;display:block}
 .khead small{color:#9fe3e7}
@@ -222,13 +222,22 @@ table.fdt{border-collapse:collapse;font-size:11.5px}
 .ksteps .kh .bar{flex:1;height:8px;background:#eee;border-radius:6px;overflow:hidden}
 .ksteps .kh .bar i{display:block;height:100%;background:#58cc02;transition:width .4s}
 .ksteps .kl{max-height:190px;overflow:auto;padding:0 10px 8px}
+.kguide .kl{max-height:100px}
 .kst{display:flex;gap:8px;padding:5px 4px;font-size:12px;line-height:1.4;align-items:flex-start}
 .kst .n{width:20px;height:20px;border-radius:50%;border:2px solid #cfd5dd;display:grid;place-items:center;font-size:10px;font-weight:800;flex:none;color:#999}
 .kst.done{color:#999}
 .kst.done .n{background:#58cc02;border-color:#58cc02;color:#fff}
 .kst.cur{font-weight:700;color:#1f2340}
 .kst.cur .n{border-color:var(--fteal);color:var(--fteal)}
-.kchat{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px;background:#f7f9fb}
+.kanswer{padding:8px 10px;border-bottom:1px solid #eee;background:#f8fbfc}
+.kanswer label{display:block;font-weight:700;font-size:12px;margin-bottom:5px}
+.kanswer-row{display:flex;gap:6px;align-items:center}
+.kanswer-row input{flex:1;min-width:0;height:34px;border:1px solid #d7dbe2;border-radius:8px;padding:0 10px;font:inherit;outline:0}
+.kanswer-row input:focus{border-color:var(--fteal)}
+.kanswer-row button{height:34px;border:0;border-radius:8px;padding:0 10px;background:var(--fteal);color:#fff;font-weight:700;cursor:pointer}
+.kanswer small{display:block;color:#777;font-size:10.5px;margin-top:4px}
+.kanswer-guide{margin-top:7px;padding:0;border:0;background:transparent;color:#2a8f97;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}
+.kchat{flex:1;min-height:110px;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px;background:#f7f9fb}
 .km{max-width:88%;padding:9px 12px;border-radius:14px;line-height:1.5;font-size:12.8px}
 .km.bot{background:#fff;border:1px solid #e3e6ec;align-self:flex-start;border-bottom-right-radius:4px}
 .km.me{background:var(--fteal);color:#fff;align-self:flex-end;border-bottom-left-radius:4px}
