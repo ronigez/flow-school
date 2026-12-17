@@ -111,7 +111,7 @@ const DEFS = {
     inputs: ['stationId', 'area'], outputs: ['stationId', 'station', 'area', 'availableTeams'],
     opts: { stationId: uniq(CIVIL_STATIONS.rows, 'stationId'), area: uniq(CIVIL_STATIONS.rows, 'area') },
     sections: [['תחנה ואזור', ['stationId', 'area']], ['משאבים לדוגמה', ['availableTeams']]] },
-  join: { kind: 'tool', name: 'מיזוג תוצאות - JOIN', icon: 'merge', desc: 'משווה בין שדה שנבחר בקובייה 1 לשדה שנבחר בקובייה 2. מחזיר התאמות ורק את השדות שבחרתם להציג מכל קובייה.', ins: [['c1', 'קובייה 1'], ['c2', 'קובייה 2']] },
+  join: { kind: 'tool', name: 'מיזוג תוצאות - JOIN', icon: 'merge', desc: 'משווה בין שדה שנבחר בקובייה 1 לשדה שנבחר בקובייה 2. אפשר לבחור INNER, LEFT, RIGHT או FULL OUTER JOIN; ברירת המחדל היא INNER.', ins: [['c1', 'קובייה 1'], ['c2', 'קובייה 2']] },
   union: { kind: 'tool', name: 'איחוד תוצאות - UNION', icon: 'merge', desc: 'מאחד שתי רשימות בעלות מבנה דומה ומסיר רשומות זהות.', ins: [['c1', 'קובייה 1'], ['c2', 'קובייה 2']] },
   group: { kind: 'tool', name: 'סינון וקיבוץ נתונים', icon: 'chart', desc: 'מקבץ רשומות לפי שדה נבחר ומציג את מספר הרשומות בכל קבוצה.', ins: [['src', 'מקור נתונים']] },
   compare: { kind: 'tool', name: 'השוואת שדות', icon: 'compare', desc: 'משווה בין שני שדות באותה שורה ומשאיר רק את השורות שעומדות בתנאי (שווה / שונה).', ins: [['src', 'מקור נתונים']] },
@@ -153,7 +153,7 @@ const MISSIONS = {
       { t: 'חזרו ללומדה והמשיכו עם קוביית הדוגמה המקומית', hint: 'לחצו על "המשך עם קוביית הדוגמה". זו קובייה מקומית לתרגול, לא תוצאה של הגשה או פיתוח בכותל.', target: () => $('#continueSample'), ok: s => s.flags.sampleRoutesUnlocked },
       { t: 'הוסיפו את קוביית הדוגמה "נתיבי טיסות"', hint: 'היא זמינה בקטלוג ← מאגרים ← רשות שדות התעופה ומסומנת "דוגמה".', target: () => catTarget('routes'), ok: s => has(s, 'routes') },
       { t: 'הוסיפו "מיזוג תוצאות - JOIN" (כלי עזר) וחברו אליו את "כל תוצאות הקובייה" של שתי הקוביות', hint: 'גררו קו מהעיגול שליד <b>"כל תוצאות הקובייה"</b> (בתחתית כל קובייה) אל "קובייה 1" ו"קובייה 2" של ה-JOIN.', target: () => has(S, 'join') ? $('.fn[data-k=join] .fport[data-d=in]') : catTarget('join'), ok: s => { const j = has(s, 'join'); return j && srcDefs(j).includes('landings') && srcDefs(j).includes('routes'); } },
-      { t: 'בחרו שדות פלט ומפתח מתאים בכל צד של ה-JOIN', hint: 'בכל רשימה סמנו אילו שדות להציג. אחר כך בחרו שדה בקובייה 1 ושדה תואם בקובייה 2. שימו לב: "מספר טיסה" חוזר כל יום, לכן בחרו "מזהה טיסה" בשני הצדדים.', target: () => $('[data-pf=key1]'), ok: s => has(s, 'join')?.params.key1 === 'fid' && has(s, 'join')?.params.key2 === 'fid' },
+      { t: 'בחרו INNER JOIN, שדות פלט ומפתח מתאים בכל צד', hint: 'בפרויקט הזה השאירו את סוג החיבור על INNER JOIN. בכל רשימה סמנו אילו שדות להציג, ואז בחרו "מזהה טיסה" בשני הצדדים; "מספר טיסה" חוזר כל יום.', target: () => $('[data-pf=joinType]'), ok: s => { const j = has(s, 'join'); return j && (j.params.joinType || 'inner') === 'inner' && j.params.key1 === 'fid' && j.params.key2 === 'fid'; } },
       { t: 'הוסיפו "השוואת שדות" (כלי עזר) וחברו אליו את תוצאות ה-JOIN', hint: 'עכשיו בכל שורה יש גם יעד מתוכנן וגם שדה נחיתה בפועל. כלי ההשוואה ישאיר רק את השורות שבהן הם שונים.', target: () => has(S, 'compare') ? $('.fn[data-k=compare] .fport[data-d=in]') : catTarget('compare'), ok: s => { const c = has(s, 'compare'); return c && srcDefs(c).includes('join'); } },
       { t: 'הגדירו בהשוואה: "יעד מתוכנן" <b>שונה מ</b> "שדה נחיתה בפועל"', hint: 'לחצו על "השוואת שדות" ובחרו: שדה א\' = יעד מתוכנן, תנאי = שונה מ, שדה ב\' = שדה נחיתה בפועל.', target: () => $('[data-pf=a]'), ok: s => { const p = has(s, 'compare')?.params || {}; return p.op === 'ne' && [p.a, p.b].sort().join() === 'actual,planned'; } },
       { t: 'הריצו את המארז ▶', hint: 'ה-JOIN מחבר כמעט 3,000 טיסות – זה ייקח שנייה. 😉', target: () => $('[data-u=play]'), ok: s => ranOk(has(s, 'compare')) },
@@ -249,15 +249,35 @@ function compute(n) {
     const A = rowsOf(node(a.f)), B = rowsOf(node(b.f)); if (!A || !B) return null;
     if (!colsOf(node(a.f)).includes(key1) || !colsOf(node(b.f)).includes(key2)) return null;
     const projection = joinProjection(n), fields1 = projection.left, fields2 = projection.right;
-    const idx = new Map(); B.forEach(r => { const v = r[key2]; if (v == null) return; (idx.get(v) || idx.set(v, []).get(v)).push(r); });
+    const joinType = n.params.joinType || 'inner';
+    const keepLeft = joinType === 'left' || joinType === 'full';
+    const keepRight = joinType === 'right' || joinType === 'full';
+    const idx = new Map(); B.forEach((r, i) => { const v = r[key2]; if (v == null) return; (idx.get(v) || idx.set(v, []).get(v)).push({ row: r, index: i }); });
     const out = [];
+    const append = (left, right) => {
+      const row = {};
+      fields1.forEach(k => { row[k] = left ? left[k] ?? null : null; });
+      fields2.forEach((k, i) => { row[projection.rightKeys[i]] = right ? right[k] ?? null : null; });
+      out.push(row);
+    };
+    const matchedRight = new Set();
     for (const r of A) {
-      const m = idx.get(r[key1]);
-      if (m) for (const x of m) {
-        const row = {};
-        fields1.forEach(k => { row[k] = r[k]; });
-        fields2.forEach((k, i) => { row[projection.rightKeys[i]] = x[k]; });
-        out.push(row);
+      const m = r[key1] == null ? null : idx.get(r[key1]);
+      if (m) {
+        for (const match of m) {
+          append(r, match.row);
+          matchedRight.add(match.index);
+          if (out.length > 120000) return out;
+        }
+      } else if (keepLeft) {
+        append(r, null);
+        if (out.length > 120000) return out;
+      }
+    }
+    if (keepRight) {
+      for (let i = 0; i < B.length; i++) {
+        if (matchedRight.has(i)) continue;
+        append(null, B[i]);
         if (out.length > 120000) return out;
       }
     }
@@ -320,7 +340,7 @@ function open(mid, cb, scenario) {
   M = scenario && mid === 'sandbox' ? {
     ...base,
     guide: scenario.guide || base.guide,
-    intro: `${base.intro}<br><br><b>תרחיש: ${esc(scenario.title)}</b><br>שלבו: ${esc(scenario.components)}.<br>להזנת פרמטרים, לחצו פעמיים על הקובייה עצמה; ⓘ פרטי הקובייה מציגים מידע בלבד.<br>נסו לפתור בעצמכם; מדריך הפתרון ייפתח רק כשתבקשו.`,
+    intro: `${base.intro}<br><br><b>תרחיש: ${esc(scenario.title)}</b><br>שלבו: ${esc(scenario.components)}.<br>בתרחישים עם ספירות צפויות, השאירו INNER JOIN אלא אם צוין אחרת.<br>להזנת פרמטרים, לחצו פעמיים על הקובייה עצמה; ⓘ פרטי הקובייה מציגים מידע בלבד.<br>נסו לפתור בעצמכם; מדריך הפתרון ייפתח רק כשתבקשו.`,
     question: esc(scenario.question)
   } : base;
   onDone = cb; uid = 0; ver = 0; cache.clear(); signatureCache.clear();
@@ -361,7 +381,7 @@ function portRow(n, f, dir) {
 }
 function summary(n) {
   const p = n.params;
-  if (n.def === 'join') { const k1 = p.key1 || p.key, k2 = p.key2 || p.key; return k1 && k2 ? `<span class="chipf">🔑 ${fieldLabel(k1)} = ${fieldLabel(k2)}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">🔑 בחרו שדה בכל צד של ה-JOIN</span>'; }
+  if (n.def === 'join') { const k1 = p.key1 || p.key, k2 = p.key2 || p.key, type = { inner: 'INNER', left: 'LEFT', right: 'RIGHT', full: 'FULL OUTER' }[p.joinType || 'inner']; return k1 && k2 ? `<span class="chipf">🔗 ${type} · 🔑 ${fieldLabel(k1)} = ${fieldLabel(k2)}</span>` : `<span class="chipf" style="background:#fff3c4;color:#8a6d00">🔗 ${type} · 🔑 בחרו שדה בכל צד של ה-JOIN</span>`; }
   if (n.def === 'union') return '<span class="chipf">➕ איחוד ללא כפילויות</span>';
   if (n.def === 'group') return p.field ? `<span class="chipf">📊 קיבוץ לפי: ${fieldLabel(p.field)}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">📊 בחרו שדה לקיבוץ</span>';
   if (n.def === 'compare') return p.a && p.b && p.op ? `<span class="chipf">${fieldLabel(p.a)} ${p.op === 'ne' ? '≠' : '='} ${fieldLabel(p.b)}</span>` : '<span class="chipf" style="background:#fff3c4;color:#8a6d00">⚖️ הגדירו השוואה</span>';
@@ -556,7 +576,8 @@ function renderParams(c) {
       <div class="fsect">${ic('chevD', 12)}תנאי המיזוג</div>
       ${sel('key1', 'שדה מקובייה 1', fields1.map(k => [k, fieldLabel(k)]), key1, a ? 'בחרו את השדה שעל פיו מחברים' : 'חברו את הקובייה הראשונה')}
       ${sel('key2', 'שדה מקובייה 2', fields2.map(k => [k, fieldLabel(k)]), key2, b ? 'בחרו את השדה המקביל; השמות יכולים להיות שונים' : 'חברו את הקובייה השנייה')}
-      <div class="ffld"><div class="fsrc">${key1 && key2 ? `<b>${esc(fieldLabel(key1))} = ${esc(fieldLabel(key2))}</b>` : 'בחרו שדה מכל צד כדי להגדיר תנאי שווה ל'}</div><div class="hint" style="line-height:1.6">JOIN משאיר רק רשומות שבהן ערך השדה בקובייה 1 שווה לערך השדה שנבחר בקובייה 2.</div></div>`;
+      ${sel('joinType', 'סוג החיבור', [['inner', 'INNER JOIN – התאמות בשני הצדדים'], ['left', 'LEFT JOIN – כל קובייה 1 + התאמות'], ['right', 'RIGHT JOIN – כל קובייה 2 + התאמות'], ['full', 'FULL OUTER JOIN – כל הרשומות משני הצדדים']], n.params.joinType || 'inner', 'LEFT שומר רשומות מקובייה 1 גם ללא התאמה; RIGHT שומר מקובייה 2; FULL OUTER שומר את שתיהן.')}
+      <div class="ffld"><div class="fsrc">${key1 && key2 ? `<b>${esc(fieldLabel(key1))} = ${esc(fieldLabel(key2))}</b>` : 'בחרו שדה מכל צד כדי להגדיר תנאי שווה ל'}</div><div class="hint" style="line-height:1.6">החיבור משווה בין השדות שנבחרו; סוג החיבור קובע אילו רשומות ללא התאמה יישארו בתוצאה.</div></div>`;
   } else if (n.def === 'union') {
     const a = inEdge(n, 'c1'), b = inEdge(n, 'c2');
     body = `<div class="fsect">${ic('chevD', 12)}הגדרות איחוד</div><div class="ffld"><div class="lb">קובייה 1</div><div class="fsrc">${a ? esc(titleOf(node(a.f))) : 'לא מחובר – גררו קו מ"כל תוצאות הקובייה"'}</div></div><div class="ffld"><div class="lb">קובייה 2</div><div class="fsrc">${b ? esc(titleOf(node(b.f))) : 'לא מחובר'}</div></div>
@@ -1307,7 +1328,7 @@ function answer(q) {
     }
   }
   if (/בית חולים|בתי חולים|בריאות/.test(t)) return say('🏥 בארגז החול יש מאגר בתי חולים עם נתוני דוגמה מקומיים בלבד. חברו אותו ל"ערים בישראל" לפי עיר, ואז קבצו לפי מחוז כדי להשוות את פיזור המוסדות.');
-  if (/union|יוניאון|יוניון|איחוד/i.test(t) || (/הבדל/i.test(t) && /join|גויין|ג'וין|ג׳וין/i.test(t))) return say('🔗 <b>JOIN</b> בוחר שדה מכל צד, משווה ביניהם ומחזיר רק התאמות יחד עם השדות שבחרתם להציג. ➕ <b>UNION</b> מצרף את הרשומות של שתי קוביות בעלות מבנה דומה לרשימה אחת ומסיר רשומות זהות. JOIN מוסיף עמודות לרשומה; UNION מוסיף רשומות לרשימה.');
+  if (/union|יוניאון|יוניון|איחוד/i.test(t) || (/הבדל/i.test(t) && /join|גויין|ג'וין|ג׳וין/i.test(t))) return say('🔗 <b>JOIN</b> משווה שדה מכל צד. INNER מחזיר רק התאמות; LEFT או RIGHT שומרים את כל הרשומות מהצד המתאים, ו-FULL OUTER שומר את כל הרשומות משני הצדדים. ➕ <b>UNION</b> מצרף רשומות של שתי קוביות בעלות מבנה דומה ומסיר רשומות זהות. JOIN מוסיף עמודות לרשומה; UNION מוסיף רשומות לרשימה.');
   if (/הפצ|מייל|צ.?אט|קארגו|מערכת זן/.test(t)) return say('📤 בחרו ב"טיפולי המשך" וחברו אליו את תוצאות הקובייה. בקארגו מזינים קישור לקובץ ובוחרים גיליון; בזן בוחרים קובץ יעד; במייל ובצ׳אט מגדירים נמען. ההפצה היא הדמיה מקומית בלבד – לא נשלח מידע בפועל.');
   if (/אזור|גיאוגר|פוליגון|רמת הגולן/.test(t)) return say('🗺️ ישות <b>אזור גיאוגרפי (פוליגון)</b> היא ערך נבחר, למשל "צפון" או "רמת הגולן". חברו את הפלט שלה לקלט "פוליגון / אזור" בקוביית "ערים בישראל"; הקובייה תחזיר רק יישובים ששייכים לאזור שנבחר.');
   if (/תג ירוק|מספר רשומות|מספר הרשומות|ספירה|הגיוני/.test(t)) return say('🔢 התג הירוק מציג את סך הרשומות. השוו אותו למספר הכולל שמופיע בתחתית מסך התוצאות, ולא רק לשורות שמוצגות כרגע; אם סיננתם את הטבלה, בדקו גם את הכיתוב "מסונן מתוך". סינון אמור להקטין או להשאיר את הכמות; JOIN לפי שדה לא ייחודי עלול להכפיל שורות; UNION מסיר כפילויות; וקיבוץ מציג שורה לכל קבוצה, עם מספר הרשומות בעמודת הספירה.');

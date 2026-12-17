@@ -83,7 +83,8 @@ const SANDBOX_SCENARIOS = [
 function renderSide() {
   const nav = [['learn', '🏠', 'המסלול'], ['glossary', '📖', 'מילון מושגים'], ['sandbox', '🧪', 'ארגז חול'], ['league', '🏅', 'ליגה'], ['ach', '🎖️', 'הישגים'], ['profile', '👤', 'פרופיל']];
   $('#side').innerHTML = `<div class="brand">${MASCOT('happy', 44)}<div>FLOW<small>אקדמי · לומדים לבנות מארזים</small></div></div>` +
-    nav.map(([k, em, l]) => `<div class="nav ${page === k ? 'on' : ''}" data-nav="${k}"><span class="em">${em}</span>${l}</div>`).join('');
+    nav.map(([k, em, l]) => `<div class="nav ${page === k ? 'on' : ''}" data-nav="${k}"><span class="em">${em}</span>${l}</div>`).join('') +
+    (isDone('u6l1') ? '<div class="nav" data-act="cert"><span class="em">🎓</span>התעודה שלי</div>' : '');
 }
 function renderRail() {
   const dayXp = P.xpDay[today()] || 0, goal = 30;
@@ -93,7 +94,7 @@ function renderRail() {
   <div class="card"><h3>📈 ההתקדמות שלכם</h3><div style="display:flex;align-items:center;gap:10px"><div class="bar" style="flex:1"><i style="width:${doneN / ALL.length * 100}%;background:var(--green)"></i></div><b style="font-size:13px;color:#777">${doneN}/${ALL.length}</b></div>
     <p style="font-size:13px;color:#777;margin:10px 0 0">${doneN === ALL.length ? 'סיימתם את כל הקורס! 🎓' : `השיעור הבא: <b>${current()?.title}</b>`}</p></div>
   <div class="card"><h3>🏅 ליגת הקוביות</h3>${leagueHtml()}</div>
-  <div class="card" style="display:flex;gap:12px;align-items:center">${MASCOT('think', 60)}<div style="font-size:14px;line-height:1.5"><b>טיפ של קובי:</b><br>${['JOIN מחזיר רק את מי שמופיע בשני הצדדים.', 'סננו לפני ה-JOIN – פחות רעש, תשובה מדויקת יותר.', 'התג הירוק בקובייה = כמה רשומות חזרו.', 'מתחילים תמיד משאלה עסקית ברורה.'][new Date().getMinutes() % 4]}</div></div>`;
+  <div class="card" style="display:flex;gap:12px;align-items:center">${MASCOT('think', 60)}<div style="font-size:14px;line-height:1.5"><b>טיפ של קובי:</b><br>${['INNER JOIN מחזיר רק התאמות; LEFT JOIN שומר גם את כל קובייה 1.', 'סננו לפני ה-JOIN – פחות רעש, תשובה מדויקת יותר.', 'התג הירוק בקובייה = כמה רשומות חזרו.', 'מתחילים תמיד משאלה עסקית ברורה.'][new Date().getMinutes() % 4]}</div></div>`;
 }
 function leagueHtml() {
   const league = [['נועה', 245, '#ff9600'], ['איתי', 190, '#9b6bd8'], ['דנה', 150, '#1cb0f6'], ['עומר', 95, '#ff4b4b'], ['יעל', 60, '#58cc02']];
@@ -134,7 +135,7 @@ function pathHtml() {
     return `<div class="unit" style="background:${u.color}"><span style="font-size:34px">${u.emoji}</span><div class="t"><small>${u.sub}</small><b>${u.title}</b></div><button class="guide" data-guide="${u.id}">📘 מדריך</button></div>
       <div class="nodes"><div class="mascot-side" style="${side};top:40px">${MASCOT(ui === UNITS.length - 1 ? 'party' : ['happy', 'think'][ui % 2], 110)}</div>${nodes}</div>`;
   }).join('')}
-  <div style="text-align:center;margin-top:50px;color:#aaa;font-weight:700">🎓 בסוף המסלול: תעודת סיום לימודית</div></div>`;
+  <div class="certificate-banner"><div class="certificate-banner-icon">🎓</div><div class="certificate-banner-content"><h2>מגיעים לקו הסיום – ומקבלים תעודה!</h2><p>השלימו את פרויקט הגמר כדי לקבל תעודת סיום לימודית אישית, שאפשר לפתוח ולהדפיס גם בהמשך.</p>${isDone('u6l1') ? '<button class="btn gold" data-act="cert">לצפייה ולהדפסת התעודה</button>' : '<strong class="certificate-banner-note">התעודה מחכה לכם בסיום פרויקט הגמר</strong>'}</div></div></div>`;
 }
 
 /* ================= global clicks ================= */
@@ -349,7 +350,9 @@ function finish() {
     <div class="end-stats"><div class="es"><b>סה"כ XP</b><span>⚡ ${xp}</span></div><div class="es g"><b>${perfect ? 'מושלם' : 'דיוק'}</b><span>🎯 ${acc}%</span></div><div class="es t"><b>זמן</b><span>⏱️ ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</span></div></div>
     ${newAch.map(a => `<div style="display:flex;gap:10px;align-items:center;background:#fff3c4;border-radius:14px;padding:10px 16px;margin-bottom:10px;font-weight:700"><span style="font-size:28px">${a.em}</span>הישג חדש: ${a.t}</div>`).join('')}
     <button class="btn green" style="min-width:260px;margin-top:10px" data-end="${isFinal ? 'cert' : 'home'}">${isFinal ? 'לתעודה שלי 🎓' : 'המשך'}</button></div>`;
-  confetti(); sound('win');
+  confetti();
+  if (isFinal) setTimeout(confetti, 500);
+  sound('win');
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-end]'); if (!b) return;

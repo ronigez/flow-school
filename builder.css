@@ -310,7 +310,7 @@ table.fdt{border-collapse:collapse;font-size:11.5px}
 .qmeter .bar i{display:block;height:100%;border-radius:10px;transition:width .4s,background .4s}
 .fast{font-size:22px;font-weight:800;text-align:center;color:#ff9600;margin:10px 0;min-height:30px}
 @media (max-width:900px){.cmp{grid-template-columns:1fr}.rq-ido{flex-direction:column}}
-@media print{body *{visibility:hidden}.docpage,.docpage *{visibility:visible}.docpage{position:absolute;top:0;left:0;box-shadow:none}}
+@media print{body *{visibility:hidden}.docpage,.docpage *,.cert,.cert *{visibility:visible}.docpage{position:absolute;top:0;left:0;box-shadow:none}.cert{box-shadow:none}}
 
 /* minimal Leaflet styles (inlined so the page needs no external stylesheet) */
 .leaflet-pane,.leaflet-tile,.leaflet-marker-icon,.leaflet-marker-shadow,.leaflet-tile-container,.leaflet-pane>svg,.leaflet-pane>canvas,.leaflet-zoom-box,.leaflet-image-layer,.leaflet-layer{position:absolute;left:0;top:0}
